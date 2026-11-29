@@ -100,7 +100,7 @@ Visualization Manager:
     - Class: rviz_default_plugins/TF
       Enabled: true
       Filter (blacklist): ""
-      Filter (whitelist): "^(pelvis|left_drumstick_tip|right_drumstick_tip|hi_hat_head|snare_head|ride_head)$"
+      Filter (whitelist): "^(pelvis|left_drumstick_tip|right_drumstick_tip|hi_hat_head|snare_head|ride_head|left_rack_tom_head|right_rack_tom_head|floor_tom_head|crash_head)$"
       Frame Timeout: 15
       Frames:
         All Enabled: true

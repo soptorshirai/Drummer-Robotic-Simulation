@@ -17,7 +17,7 @@
   <joint name="hi_hat_mount" type="fixed">
     <parent link="drum_kit_base"/>
     <child link="hi_hat_head"/>
-    <origin xyz="0.5605 0.740 0.896"/>
+    <origin xyz="0.4605 0.740 0.88827" rpy="0.010 0.098 0"/>
   </joint>
   <link name="snare_head"/>
   <joint name="snare_mount" type="fixed">
@@ -29,6 +29,30 @@
   <joint name="ride_mount" type="fixed">
     <parent link="drum_kit_base"/>
     <child link="ride_head"/>
-    <origin xyz="0.904 -0.6715 1.070"/>
+    <origin xyz="0.774 -0.6715 1.01303" rpy="-0.209 -0.411 0"/>
+  </joint>
+  <link name="left_rack_tom_head"/>
+  <joint name="left_rack_tom_mount" type="fixed">
+    <parent link="drum_kit_base"/>
+    <child link="left_rack_tom_head"/>
+    <origin xyz="0.8586 0.14105 0.86969" rpy="-0.177 -0.273 0"/>
+  </joint>
+  <link name="right_rack_tom_head"/>
+  <joint name="right_rack_tom_mount" type="fixed">
+    <parent link="drum_kit_base"/>
+    <child link="right_rack_tom_head"/>
+    <origin xyz="0.8586 -0.19912 0.87969" rpy="0.177 -0.273 0"/>
+  </joint>
+  <link name="floor_tom_head"/>
+  <joint name="floor_tom_mount" type="fixed">
+    <parent link="drum_kit_base"/>
+    <child link="floor_tom_head"/>
+    <origin xyz="0.62528 -0.59504 0.58101" rpy="0 0 0"/>
+  </joint>
+  <link name="crash_head"/>
+  <joint name="crash_mount" type="fixed">
+    <parent link="drum_kit_base"/>
+    <child link="crash_head"/>
+    <origin xyz="0.808 0.5085 1.17389" rpy="0.233 -0.428 0"/>
   </joint>
 </robot>

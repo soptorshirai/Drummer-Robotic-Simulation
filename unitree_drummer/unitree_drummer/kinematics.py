@@ -3,17 +3,48 @@ import numpy as np
 from dataclasses import dataclass
 
 from .KinematicChain import KinematicChain
-from .TrajectoryUtils import goto
 
 BASE_FRAME = 'pelvis'
 TIP_FRAMES = ('left_drumstick_tip', 'right_drumstick_tip')
 
 
 @dataclass(frozen=True)
-class Hit:
-    time_s: float
-    target_frame: str
-    priority: int
+class DrumTarget:
+    contact: tuple[float, float, float]
+    hover: tuple[float, float, float]
+
+# Positions in pelvis coordinates (meters) for the default kit_z of -0.65 m.
+# Hover is 5 cm along each head frame's +Z axis from contact.
+DRUM_TARGETS = {
+    'hi_hat_head': DrumTarget(
+        contact=(0.46050, 0.74000, 0.23827),
+        hover=(0.46539, 0.73950, 0.28803),
+    ),
+    'snare_head': DrumTarget(
+        contact=(0.44550, 0.34500, 0.00000),
+        hover=(0.44550, 0.34500, 0.05000),
+    ),
+    'ride_head': DrumTarget(
+        contact=(0.77400, -0.67150, 0.36303),
+        hover=(0.75446, -0.66113, 0.40787),
+    ),
+    'left_rack_tom_head': DrumTarget(
+        contact=(0.85860, 0.14105, 0.21969),
+        hover=(0.84533, 0.14985, 0.26709),
+    ),
+    'right_rack_tom_head': DrumTarget(
+        contact=(0.85860, -0.19912, 0.22969),
+        hover=(0.84533, -0.20792, 0.27709),
+    ),
+    'floor_tom_head': DrumTarget(
+        contact=(0.62528, -0.59504, -0.06899),
+        hover=(0.62528, -0.59504, -0.01899),
+    ),
+    'crash_head': DrumTarget(
+        contact=(0.80800, 0.50850, 0.52389),
+        hover=(0.78781, 0.49696, 0.56815),
+    ),
+}
 
 
 class DrummerKinematics:
@@ -36,71 +67,40 @@ class DrummerKinematics:
         self.left_joints = [step.name for step in self.left_chain.chain]
         self.right_joints = [step.name for step in self.right_chain.chain]
 
-    def update(
-        self, time_s: float, hits: tuple[Hit, ...], previous: dict[str, float],
+    def move_tip(
+        self,
+        target_position: tuple[float, float, float],
+        previous: dict[str, float],
+        arm: str = 'right',
+        dt: float = 0.01,
     ) -> dict[str, float]:
-        """Return waist/arm positions in radians, keyed by URDF joint name.
+        """Take one IK update toward a tip point expressed in the pelvis frame."""
+        if arm not in ('left', 'right'):
+            raise ValueError("arm must be 'left' or 'right'")
 
-        time_s is relative to song start (negative during pre-roll). Hits
-        contain the whole chart, including simultaneous hits. Target frames
-        are defined by the kit URDF. Use the previous pose as the IK seed.
-        """
+        chain = self.left_chain if arm == 'left' else self.right_chain
+        chain_joints = self.left_joints if arm == 'left' else self.right_joints
+        # Keep only movable chain joints. Fixed joints have no Jacobian column.
+        movable_chain_joints = [
+            name for name in chain_joints if name in self.joint_indices
+        ]
+        columns = [self.joint_indices[name] for name in movable_chain_joints]
 
-        # Example for one snare hit at song time 1.0 s.
-        snare_contact = (0.4455, 0.345, 0.000)
-        snare_hover = (0.4455, 0.345, 0.050)
-
-        snare_waypoints = (
-            ( 1.0, snare_hover),    # Before the hit
-            ( 1.5, snare_contact),  # On the beat
-            ( 2.0, snare_hover),    # After the hit
-        )
-
-        (t_hover, hover), (t_contact, contact), (t_recover, _) = snare_waypoints
-        hover = np.asarray(hover, dtype=float)
-        contact = np.asarray(contact, dtype=float)
-
-        # 1. Desired tip position and velocity in the pelvis frame.
-        if time_s < t_hover and time_s > 0.5:
-            pd = hover
-            vd = np.zeros(3)
-        elif time_s < t_contact:
-            pd, vd = goto(time_s - t_hover, t_contact - t_hover, hover, contact)
-        elif time_s <= t_recover:
-            pd, vd = goto(time_s - t_contact, t_recover - t_contact, contact, hover)
-        else:
-            return previous.copy()
-
-        # 2. Get the actual tip position and position Jacobian from FK.
+        # Compute the current tip position and position Jacobian.
         qc = np.array([previous[name] for name in self.active_joints])
-        pc, _, Jv, _ = self.right_chain.fkin(qc)
+        pc, _, Jv, _ = chain.fkin(qc)
         pc = np.asarray(pc).reshape(3)
-
-        # 3. Use only the left-arm columns so the waist and right arm hold.
-        right_joines = [name for name in self.active_joints if name.startswith("right_")]
-        columns = [self.joint_indices[name] for name in right_joines]
         J = Jv[:, columns]
 
-        # 4. Follow the desired velocity and correct position error, like HW7.
-        lam = 10.0
-        gamma = 0.05
-        vc = vd + lam * (pd - pc)
-        Jdinv = J.T @ np.linalg.pinv(J @ J.T + gamma**2 * np.eye(3))
-        qdot = Jdinv @ vc
+        # Proportional tip feedback with a damped least-squares IK update.
+        pd = np.asarray(target_position, dtype=float).reshape(3)
+        gain = 10.0
+        damping = 0.05
+        vd = gain * (pd - pc)
+        inverse = J.T @ np.linalg.pinv(J @ J.T + damping**2 * np.eye(3))
+        joint_velocities = inverse @ vd
 
-        # 5. Integrate one tick at the trajectory node's 100 Hz rate.
-        dt = 0.01
-        q = previous.copy()
-        for name, vel in zip(right_joines, qdot):
-            q[name] += dt * vel
-        return q
-
-
-
-        pd = previous
-        # TODO: Resolve drumhead frames into pelvis coordinates with TF or
-        # kit geometry, then generate approach, contact, and recovery targets.
-        # TODO: Solve shared-waist, two-arm IK using the stick-tip frames.
-        # Include joint limits, clearance, and wrist/posture preferences.
-        # TODO: Resolve infeasible hit pairs by priority and record skips.
-        return previous.copy()
+        command = previous.copy()
+        for name, velocity in zip(movable_chain_joints, joint_velocities):
+            command[name] += dt * float(velocity)
+        return command

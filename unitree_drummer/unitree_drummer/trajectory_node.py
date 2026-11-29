@@ -1,6 +1,5 @@
 """Publish an RViz-only G1 joint state on a regular ROS timer."""
 
-import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -11,22 +10,16 @@ from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 
-from .kinematics import DrummerKinematics, Hit
+from .kinematics import DRUM_TARGETS, DrummerKinematics
 
 
 class TrajectoryNode(Node):
     def __init__(self):
         super().__init__('drummer')
-        default_chart = (
-            Path(get_package_share_directory('unitree_drummer'))
-            / 'config' / 'test_groove.json'
-        )
         description = self.declare_parameter('robot_description', '').value
-        chart_path = self.declare_parameter('chart', str(default_chart)).value
-        chart = json.loads(Path(chart_path).read_text(encoding='utf-8'))
-        self.hits = tuple(sorted(
-            (Hit(**event) for event in chart['hits']), key=lambda hit: hit.time_s,
-        ))
+        self.selected_drum = self.declare_parameter('drum', 'snare_head').value
+        if self.selected_drum not in DRUM_TARGETS:
+            raise ValueError(f'Unknown drum target {self.selected_drum!r}')
 
         # Define joint names in the same order as the published joint angles.
         robot = ET.fromstring(description)
@@ -57,20 +50,72 @@ class TrajectoryNode(Node):
         self.start_time = None
         self.timer = self.create_timer(self.dt, self.update)
         self.get_logger().info(
-            f'{chart["title"]}: {len(self.hits)} target hits. '
-            'The starter kinematics holds the seated pose.'
+            f"Selected {self.selected_drum}. Moving the right stick toward its hover point."
         )
 
+        #######Secondary task slop:
+
+        self.lam = 20.0
+        self.lam2 = 1.0
+        self.c = 20.0
+        self.gamma = 0.05
+
+        # self.arm_chains = {
+        #     side: [KinematicChain(
+        #         None, BASE_FRAME, f'{side}_{part}',
+        #         robot_description=self.robot_description, joint_indices=self.joint_indices,
+        #     ) for part in ('elbow_link', 'wrist_yaw_link', 'drumstick', 'drumstick_tip')]
+        #     for side in ('left', 'right')
+        # }
+        # self.arm_columns = [i for i, name in enumerate(self.active_joints)
+        #                     if not name.startswith('waist_')]
+
+        # # Comfortable, untwisted pose (handout 3.3)
+        # self.q_goal = np.zeros(len(self.active_joints))
+        # for side, sign in (('left', 1), ('right', -1)):
+        #     self.q_goal[self.joint_indices[f'{side}_shoulder_roll_joint']] = 0.35 * sign
+        #     self.q_goal[self.joint_indices[f'{side}_elbow_joint']] = 0.30
+
+        # # Joint limits from the URDF
+        # limits = {j.get('name'): j.find('limit')
+        #         for j in ET.fromstring(robot_description).findall('joint')}
+        # self.q_min = np.array([float(limits[n].get('lower')) for n in self.active_joints])
+        # self.q_max = np.array([float(limits[n].get('upper')) for n in self.active_joints])
+        # self.p_start = None
+
+    def self_repulsion(self, q):
+        """HW7 2(d), but with the arms and torso instead of a wall."""
+        left, right = self.arm_points('left', q), self.arm_points('right', q)
+        zero = np.zeros((3, len(q)))
+        torso = [(np.array([0.0, 0.0, z]), zero) for z in (0.13, 0.23, 0.33)]
+        pairs = [(a, b, 0.16) for a in left for b in right]
+        pairs += [(a, b, 0.21) for a in left + right for b in torso]
+
+        tau = np.zeros(len(q))
+        for (pa, Ja), (pb, Jb), D in pairs:
+            diff = pa - pb
+            dist = max(np.linalg.norm(diff), 1e-6)
+            if dist < D:
+                F = (D - dist) * diff / dist
+                tau += (Ja - Jb).T @ F
+        return tau
+    
+    
     def update(self):
         now = self.get_clock().now()
         if self.start_time is None and self.pubjoint.get_subscription_count():
             self.start_time = now
         if self.start_time is not None:
-            time_s = (now - self.start_time).nanoseconds / 1e9 - 2.0
             previous = {
                 self.jointnames[i]: float(self.qc[i]) for i in self.active_indices
             }
-            command = self.kinematics.update(time_s, self.hits, previous)
+            target = DRUM_TARGETS[self.selected_drum].hover
+            command = self.kinematics.move_tip(
+                target_position=target,
+                previous=previous,
+                arm='right',
+                dt=self.dt,
+            )
             for i in self.active_indices:
                 self.qc[i] = command[self.jointnames[i]]
 
