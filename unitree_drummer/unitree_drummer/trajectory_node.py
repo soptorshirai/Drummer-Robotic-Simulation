@@ -13,13 +13,27 @@ from sensor_msgs.msg import JointState
 from .kinematics import DRUM_TARGETS, DrummerKinematics
 
 
+# Example beat line: alternate between two nearby drums once per second.
+# Times are seconds after playback starts.
+BEAT_LINE = (
+    (1.0, 'crash_head', 'left'),
+    (2.0, 'floor_tom_head', 'left'),
+    (2.5, 'snare_head', 'right'),
+    (4.0, 'floor_tom_head', 'left'),
+    (5.0, 'floor_tom_head', 'right'),
+)
+
+
 class TrajectoryNode(Node):
     def __init__(self):
         super().__init__('drummer')
         description = self.declare_parameter('robot_description', '').value
-        self.selected_drum = self.declare_parameter('drum', 'snare_head').value
-        if self.selected_drum not in DRUM_TARGETS:
-            raise ValueError(f'Unknown drum target {self.selected_drum!r}')
+        self.beat_line = BEAT_LINE
+        for _, drum, arm in self.beat_line:
+            if drum not in DRUM_TARGETS:
+                raise ValueError(f'Unknown drum target {drum!r}')
+            if arm not in ('left', 'right'):
+                raise ValueError(f'Unknown arm {arm!r}')
 
         # Define joint names in the same order as the published joint angles.
         robot = ET.fromstring(description)
@@ -50,57 +64,9 @@ class TrajectoryNode(Node):
         self.start_time = None
         self.timer = self.create_timer(self.dt, self.update)
         self.get_logger().info(
-            f"Selected {self.selected_drum}. Moving the right stick toward its hover point."
+            f"Loaded {len(self.beat_line)} example beats at one-second intervals."
         )
 
-        #######Secondary task slop:
-
-        self.lam = 20.0
-        self.lam2 = 1.0
-        self.c = 20.0
-        self.gamma = 0.05
-
-        # self.arm_chains = {
-        #     side: [KinematicChain(
-        #         None, BASE_FRAME, f'{side}_{part}',
-        #         robot_description=self.robot_description, joint_indices=self.joint_indices,
-        #     ) for part in ('elbow_link', 'wrist_yaw_link', 'drumstick', 'drumstick_tip')]
-        #     for side in ('left', 'right')
-        # }
-        # self.arm_columns = [i for i, name in enumerate(self.active_joints)
-        #                     if not name.startswith('waist_')]
-
-        # # Comfortable, untwisted pose (handout 3.3)
-        # self.q_goal = np.zeros(len(self.active_joints))
-        # for side, sign in (('left', 1), ('right', -1)):
-        #     self.q_goal[self.joint_indices[f'{side}_shoulder_roll_joint']] = 0.35 * sign
-        #     self.q_goal[self.joint_indices[f'{side}_elbow_joint']] = 0.30
-
-        # # Joint limits from the URDF
-        # limits = {j.get('name'): j.find('limit')
-        #         for j in ET.fromstring(robot_description).findall('joint')}
-        # self.q_min = np.array([float(limits[n].get('lower')) for n in self.active_joints])
-        # self.q_max = np.array([float(limits[n].get('upper')) for n in self.active_joints])
-        # self.p_start = None
-
-    def self_repulsion(self, q):
-        """HW7 2(d), but with the arms and torso instead of a wall."""
-        left, right = self.arm_points('left', q), self.arm_points('right', q)
-        zero = np.zeros((3, len(q)))
-        torso = [(np.array([0.0, 0.0, z]), zero) for z in (0.13, 0.23, 0.33)]
-        pairs = [(a, b, 0.16) for a in left for b in right]
-        pairs += [(a, b, 0.21) for a in left + right for b in torso]
-
-        tau = np.zeros(len(q))
-        for (pa, Ja), (pb, Jb), D in pairs:
-            diff = pa - pb
-            dist = max(np.linalg.norm(diff), 1e-6)
-            if dist < D:
-                F = (D - dist) * diff / dist
-                tau += (Ja - Jb).T @ F
-        return tau
-    
-    
     def update(self):
         now = self.get_clock().now()
         if self.start_time is None and self.pubjoint.get_subscription_count():
@@ -109,11 +75,19 @@ class TrajectoryNode(Node):
             previous = {
                 self.jointnames[i]: float(self.qc[i]) for i in self.active_indices
             }
-            target = DRUM_TARGETS[self.selected_drum].hover
+            elapsed = (now - self.start_time).nanoseconds / 1e9
+            active_beat = self.beat_line[0]
+            for beat in self.beat_line:
+                if beat[0] > elapsed:
+                    break
+                active_beat = beat
+
+            _, drum, arm = active_beat
+            target = DRUM_TARGETS[drum].hover
             command = self.kinematics.move_tip(
                 target_position=target,
                 previous=previous,
-                arm='right',
+                arm=arm,
                 dt=self.dt,
             )
             for i in self.active_indices:

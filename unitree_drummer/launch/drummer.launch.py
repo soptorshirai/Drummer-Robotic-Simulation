@@ -79,7 +79,6 @@ def simulation_nodes(context):
             package='unitree_drummer', executable='drummer', output='screen',
             parameters=[{
                 'robot_description': g1_description,
-                'drum': ParameterValue(LaunchConfiguration('drum'), value_type=str),
             }],
         ),
         Node(
@@ -100,7 +99,6 @@ def generate_launch_description():
             'g1_scale', default_value='1.10', description='Uniform scale of the simulated G1',
         ),
         DeclareLaunchArgument('kit_z', default_value='-0.65'),
-        DeclareLaunchArgument('drum', default_value='snare_head'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument(
             'rviz_config', default_value=str(Path.cwd() / 'rviz' / 'viewurdfplus.rviz'),
