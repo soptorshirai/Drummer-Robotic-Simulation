@@ -77,7 +77,7 @@ class DrummerKinematics:
         self.lam2 = 1.0
         self.c = 20.0
         self.gamma = 0.05
-        self.max_tip_speed = 6.0
+        self.max_tip_speed = 10.0
 
         self.arm_chains = {
             side: [self.make_chain(f'{side}_{part}') for part in
