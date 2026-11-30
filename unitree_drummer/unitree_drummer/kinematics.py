@@ -70,14 +70,22 @@ class DrummerKinematics:
         self.left_joints = [step.name for step in self.left_chain.chain]
         self.right_joints = [step.name for step in self.right_chain.chain]
 
-        ############secondary task slop
+        ############secondary task 
 
-        # Currently copied format from HW7 2 --> most likely wrong
+        # Currently copied format from HW7 2 --> most likely wrong 
+        # (recheck when answers come out?)
         self.lam = 10.0
         self.lam2 = 1.0
         self.c = 20.0
         self.gamma = 0.05
         self.max_tip_speed = 10.0
+
+        # Arm choice cost: weights, and typical sizes that remove the units
+        self.w_dist, self.w_effort, self.w_cond = 1.0, 1.0, 0.5
+        self.dist_scale = 0.5     
+        self.effort_scale = 1.5   
+        self.cond_scale = 10.0
+        self.reach_tolerance = 0.015  
 
         self.arm_chains = {
             side: [self.make_chain(f'{side}_{part}') for part in
@@ -203,3 +211,41 @@ class DrummerKinematics:
 
         q = np.clip(q + dt * qdot, self.q_min, self.q_max)
         return dict(zip(self.active_joints, q.tolist()))
+
+    def arm_cost(self, target_position, previous, arm, dt=0.01, max_time=2.0): 
+        """Simulate one arm's move and return its cost."""
+        chain = self.left_chain if arm == 'left' else self.right_chain
+        pd = np.asarray(target_position, dtype=float)
+        command = previous.copy()
+        q = np.array([command[name] for name in self.active_joints])
+        distance = np.linalg.norm(pd - chain.fkin(q)[0])
+        effort, worst_cond = 0.0, 0.0
+
+        for _ in range(int(round(max_time / dt))):
+            command = self.move_tip(target_position, command, arm, dt)
+            q_new = np.array([command[name] for name in self.active_joints])
+            effort += np.linalg.norm(q_new - q)              # total joint travel
+            q = q_new
+            p, _, J, _ = chain.fkin(q)
+            worst_cond = max(worst_cond, np.linalg.cond(J))  # HW7 Problem 1
+            error = np.linalg.norm(pd - p)
+            if error < 0.005:
+                break
+
+        terms = {
+            'distance': self.w_dist * distance / self.dist_scale,
+            'effort': self.w_effort * effort / self.effort_scale,
+            'condition': self.w_cond * worst_cond / self.cond_scale,
+        }
+        reachable = bool(error <= self.reach_tolerance)
+        cost = sum(terms.values()) if reachable else np.inf
+        return cost, terms, error
+
+    def choose_arm(self, target_position, previous):
+        """Return the cheapest arm that can reach the target, or None."""
+        results = {arm: self.arm_cost(target_position, previous, arm)
+                   for arm in ('left', 'right')}
+        best = min(results, key=lambda arm: results[arm][0])
+        if not np.isfinite(results[best][0]):
+            best = None
+        return best, results

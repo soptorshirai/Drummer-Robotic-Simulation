@@ -20,10 +20,10 @@ RECOVERY_S = 0.20
 # Times are seconds after playback starts.
 BEAT_LINE = (
     (5.0, 'crash_head', 'left'),
+    (5.5, 'floor_tom_head', 'left'),
+    (6.5, 'snare_head', 'right'),
     (7.0, 'floor_tom_head', 'left'),
-    (8.5, 'snare_head', 'right'),
-    (10.0, 'floor_tom_head', 'left'),
-    (12.0, 'floor_tom_head', 'right'),
+    (8.5, 'floor_tom_head', 'right'),
 )
 
 
@@ -79,8 +79,11 @@ class TrajectoryNode(Node):
         previous_hover = None
         previous_arm = None
         previous_recovery_end = 0.0
+        # Iterate through the beat line to find the current target based on elapsed time.
         for beat_time, drum, arm in self.beat_line:
             drum_target = DRUM_TARGETS[drum]
+
+            # Go to hover position
             hover = np.asarray(drum_target.hover, dtype=float)
             downstroke_start = beat_time - DOWNSTROKE_S
             if elapsed < downstroke_start:
@@ -93,6 +96,7 @@ class TrajectoryNode(Node):
                     )
                 return arm, hover
 
+            # Go to downstroke position
             contact = np.asarray(drum_target.contact, dtype=float)
             if elapsed < beat_time:
                 position, _ = goto(
@@ -100,11 +104,13 @@ class TrajectoryNode(Node):
                 )
                 return arm, position
 
+            # Go to recovery position (hover)
             recovery_end = beat_time + RECOVERY_S
             if elapsed < recovery_end:
                 position, _ = goto(elapsed - beat_time, RECOVERY_S, contact, hover)
                 return arm, position
 
+            # Update previous values for the next iteration
             previous_hover = hover
             previous_arm = arm
             previous_recovery_end = recovery_end
