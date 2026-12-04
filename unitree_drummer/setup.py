@@ -5,7 +5,13 @@ PACKAGE = 'unitree_drummer'
 setup(
     name=PACKAGE,
     version='0.1.0',
-    packages=[PACKAGE],
+    packages=[
+        PACKAGE,
+        f'{PACKAGE}.sequencing',
+        f'{PACKAGE}.primary_task',
+        f'{PACKAGE}.secondary_task',
+        f'{PACKAGE}.utils_ros',
+    ],
     data_files=[
         ('share/ament_index/resource_index/packages', [f'resource/{PACKAGE}']),
         (f'share/{PACKAGE}', ['package.xml']),
@@ -13,6 +19,6 @@ setup(
         (f'share/{PACKAGE}/config', ['config/test_groove.json']),
     ],
     entry_points={
-        'console_scripts': ['drummer = unitree_drummer.trajectory_node:main'],
+        'console_scripts': ['drummer = unitree_drummer.utils_ros.trajectory_node:main'],
     },
 )

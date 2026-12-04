@@ -34,7 +34,7 @@ from std_msgs.msg               import String
 from urdf_parser_py.urdf        import Robot
 
 # Grab the Utilities
-from .TransformHelpers          import (
+from .utils_ros.TransformHelpers import (
     R_from_T, Reye, Rotn, T_from_Rp, T_from_URDF_origin, Teye,
     cross, n_from_URDF_axis, p_from_T, pzero,
 )
