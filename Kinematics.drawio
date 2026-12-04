@@ -1,0 +1,206 @@
+<mxfile host="65bd71144e" compressed="false">
+    <diagram id="sequencing" name="Sequencing and playback">
+        <mxGraphModel dx="1455" dy="824" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="900" background="#ffffff" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontFamily=Arial;fontSize=32;fontColor=#172b45;" value="From beat line to joint commands" vertex="1">
+                    <mxGeometry height="48" width="1100" x="50" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="plan-title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontFamily=Arial;fontSize=19;fontColor=#315e98;" value="Startup &amp;middot; arm assignment" vertex="1">
+                    <mxGeometry height="28" width="530" x="50" y="95" as="geometry"/>
+                </mxCell>
+                <mxCell id="run-title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontFamily=Arial;fontSize=19;fontColor=#346d5e;" value="Playback &amp;middot; ROS timer at 100 Hz" vertex="1">
+                    <mxGeometry height="28" width="490" x="660" y="95" as="geometry"/>
+                </mxCell>
+                <mxCell id="inputs" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Beat line + drum targets&lt;/b&gt;&lt;br&gt;Each beat supplies a time and drum. Drum targets give&lt;br&gt;hover and contact points in the pelvis frame." vertex="1">
+                    <mxGeometry height="70" width="440" x="70" y="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="window" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Compute the approach window&lt;/b&gt;&lt;br&gt;Downstroke start minus the previous played beat’s recovery end.&lt;br&gt;Begin the first beat from the initial joint command." vertex="1">
+                    <mxGeometry height="70" width="440" x="70" y="245" as="geometry"/>
+                </mxCell>
+                <mxCell id="sim" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Simulate both arm candidates&lt;/b&gt;&lt;br&gt;Cubic approach to hover, capped at 1 s.&lt;br&gt;Each sample calls move_tip with desired position and velocity." vertex="1">
+                    <mxGeometry height="76" width="440" x="70" y="350" as="geometry"/>
+                </mxCell>
+                <mxCell id="score" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Reject or score each arm&lt;/b&gt;&lt;br&gt;Require ≤ 15 mm final hover error and legal URDF joint speeds.&lt;br&gt;Score distance, joint travel, conditioning and crossover." vertex="1">
+                    <mxGeometry height="80" width="440" x="70" y="460" as="geometry"/>
+                </mxCell>
+                <mxCell id="best" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rhombus;fillColor=#fff0cf;strokeColor=#bd893b;" value="&lt;b&gt;Feasible arm?&lt;/b&gt;" vertex="1">
+                    <mxGeometry height="72" width="180" x="200" y="570" as="geometry"/>
+                </mxCell>
+                <mxCell id="skip" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#f1f5f9;strokeColor=#94a3b8;" value="&lt;b&gt;Skip beat&lt;/b&gt;&lt;br&gt;Keep the prior planning state." vertex="1">
+                    <mxGeometry height="64" width="180" x="380" y="690" as="geometry"/>
+                </mxCell>
+                <mxCell id="accept" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Assign cheapest arm&lt;/b&gt;&lt;br&gt;Carry forward the hover command&lt;br&gt;and recovery end." vertex="1">
+                    <mxGeometry height="70" width="250" x="70" y="690" as="geometry"/>
+                </mxCell>
+                <mxCell id="schedule" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#dcf5eb;strokeColor=#469a80;" value="&lt;b&gt;Evaluate scheduled_target&lt;/b&gt;&lt;br&gt;Use the assigned arm and elapsed time to sample&lt;br&gt;the current tip reference in pelvis coordinates." vertex="1">
+                    <mxGeometry height="70" width="440" x="680" y="245" as="geometry"/>
+                </mxCell>
+                <mxCell id="phases" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#dcf5eb;strokeColor=#469a80;" value="&lt;b&gt;Approach → downstroke → recovery&lt;/b&gt;&lt;br&gt;Current tip → hover · hover → contact (0.15 s)&lt;br&gt;Contact → hover (0.20 s) · hold hover after the final beat." vertex="1">
+                    <mxGeometry height="76" width="440" x="680" y="350" as="geometry"/>
+                </mxCell>
+                <mxCell id="solver" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#eee8ff;strokeColor=#9072c5;" value="&lt;b&gt;DrummerKinematics.move_tip&lt;/b&gt;&lt;br&gt;One IK update from the previous joint command.&lt;br&gt;See the IK update page for the task-priority calculation." vertex="1">
+                    <mxGeometry height="80" width="440" x="680" y="460" as="geometry"/>
+                </mxCell>
+                <mxCell id="pub" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#dcf5eb;strokeColor=#469a80;" value="&lt;b&gt;Publish JointState&lt;/b&gt;&lt;br&gt;Write updated waist and arm positions into the full&lt;br&gt;joint command, then publish on joint_states for RViz." vertex="1">
+                    <mxGeometry height="76" width="440" x="680" y="585" as="geometry"/>
+                </mxCell>
+                <mxCell id="inputs-window" edge="1" parent="1" source="inputs" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="window" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="window-sim" edge="1" parent="1" source="window" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="sim" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="sim-score" edge="1" parent="1" source="sim" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="score" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="score-best" edge="1" parent="1" source="score" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="best" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="best-accept" edge="1" parent="1" source="best" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.25;exitY=0.75;entryX=0.5;entryY=0;" target="accept" value="Yes">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="best-skip" edge="1" parent="1" source="best" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.75;exitY=0.75;entryX=0.5;entryY=0;" target="skip" value="No">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="accept-window" edge="1" parent="1" source="accept" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.65;dashed=1;" target="window" value="Next beat">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="30" y="725"/>
+                            <mxPoint x="30" y="290"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="skip-window" edge="1" parent="1" source="skip" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.35;dashed=1;" target="window" value="Next beat">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="585" y="722"/>
+                            <mxPoint x="585" y="270"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="accept-schedule" edge="1" parent="1" source="accept" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.18;" target="schedule" value="Completed schedule">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="195" y="805"/>
+                            <mxPoint x="620" y="805"/>
+                            <mxPoint x="620" y="258"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="schedule-phases" edge="1" parent="1" source="schedule" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="phases" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="phases-solver" edge="1" parent="1" source="phases" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="solver" value="arm, p_d, v_d">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="solver-pub" edge="1" parent="1" source="solver" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="pub" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="pub-schedule" edge="1" parent="1" source="pub" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=1;entryY=0.5;dashed=1;" target="schedule" value="Next tick">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1160" y="623"/>
+                            <mxPoint x="1160" y="280"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram id="ik" name="IK update">
+        <mxGraphModel dx="1426" dy="808" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="900" background="#ffffff" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontFamily=Arial;fontSize=32;fontColor=#172b45;" value="One task-priority IK update" vertex="1">
+                    <mxGeometry height="48" width="1100" x="50" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="urdf" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#f1f5f9;strokeColor=#94a3b8;" value="&lt;b&gt;URDF and active joint order&lt;/b&gt;&lt;br&gt;Pelvis-rooted chains share columns for waist and both arms.&lt;br&gt;Read joint position limits and build the comfortable pose." vertex="1">
+                    <mxGeometry height="75" width="530" x="50" y="99" as="geometry"/>
+                </mxCell>
+                <mxCell id="state" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#f1f5f9;strokeColor=#94a3b8;" value="&lt;b&gt;move_tip inputs&lt;/b&gt;&lt;br&gt;Previous command → joint vector q&lt;br&gt;Selected arm, target p_d and v_d, time step Δt" vertex="1">
+                    <mxGeometry height="75" width="530" x="620" y="99" as="geometry"/>
+                </mxCell>
+                <mxCell id="primary-title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontFamily=Arial;fontSize=19;fontColor=#315e98;" value="Primary · track the selected stick tip" vertex="1">
+                    <mxGeometry height="26" width="530" x="50" y="206" as="geometry"/>
+                </mxCell>
+                <mxCell id="secondary-title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontFamily=Arial;fontSize=19;fontColor=#346d5e;" value="Secondary · repel and relax" vertex="1">
+                    <mxGeometry height="26" width="530" x="620" y="206" as="geometry"/>
+                </mxCell>
+                <mxCell id="fk" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Forward kinematics for the selected tip&lt;/b&gt;&lt;br&gt;Walk URDF transforms from pelvis to tip. For each revolute&lt;br&gt;joint, J_i = n_i × (p − p_i). Off-chain columns are zero." vertex="1">
+                    <mxGeometry height="76" width="530" x="50" y="249" as="geometry"/>
+                </mxCell>
+                <mxCell id="servo" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Cartesian tracking velocity&lt;/b&gt;&lt;br&gt;v = v_d + λ(p_d − p)&lt;br&gt;Cap the magnitude of v at max_tip_speed." vertex="1">
+                    <mxGeometry height="76" width="530" x="50" y="358" as="geometry"/>
+                </mxCell>
+                <mxCell id="inverse" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#e0edff;strokeColor=#5386c6;" value="&lt;b&gt;Damped least-squares IK&lt;/b&gt;&lt;br&gt;J# = Jᵀ(JJᵀ + γ²I)⁻¹&lt;br&gt;Primary joint velocity q̇₁ = J#v" vertex="1">
+                    <mxGeometry height="76" width="530" x="50" y="467" as="geometry"/>
+                </mxCell>
+                <mxCell id="repel" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#dcf5eb;strokeColor=#469a80;" value="&lt;b&gt;Self-repulsion&lt;/b&gt;&lt;br&gt;Sample both arms, sticks and torso with point Jacobians.&lt;br&gt;For close pairs, accumulate τ += (J_a − J_b)ᵀF." vertex="1">
+                    <mxGeometry height="92" width="320" x="620" y="249" as="geometry"/>
+                </mxCell>
+                <mxCell id="pose" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#dcf5eb;strokeColor=#469a80;" value="&lt;b&gt;Comfortable pose&lt;/b&gt;&lt;br&gt;Posture velocity&lt;br&gt;λ₂(q_goal − q)" vertex="1">
+                    <mxGeometry height="92" width="190" x="960" y="249" as="geometry"/>
+                </mxCell>
+                <mxCell id="combine" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#dcf5eb;strokeColor=#469a80;" value="&lt;b&gt;Combine secondary terms&lt;/b&gt;&lt;br&gt;q̇₂ = cτ + λ₂(q_goal − q)" vertex="1">
+                    <mxGeometry height="62" width="530" x="620" y="375" as="geometry"/>
+                </mxCell>
+                <mxCell id="project" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#eee8ff;strokeColor=#9072c5;" value="&lt;b&gt;Project and add&lt;/b&gt;&lt;br&gt;N = I − J#J&lt;br&gt;q̇ = q̇₁ + Nq̇₂. With damping, the projection is approximate." vertex="1">
+                    <mxGeometry height="76" width="610" x="295" y="596" as="geometry"/>
+                </mxCell>
+                <mxCell id="integrate" parent="1" style="html=1;whiteSpace=wrap;spacing=8;fontFamily=Arial;fontSize=14;fontColor=#172b45;rounded=1;arcSize=14;fillColor=#eee8ff;strokeColor=#9072c5;" value="&lt;b&gt;Integrate, clamp and return&lt;/b&gt;&lt;br&gt;q_next = clip(q + Δt q̇, q_min, q_max)&lt;br&gt;Return a joint-name → position map." vertex="1">
+                    <mxGeometry height="76" width="610" x="295" y="718" as="geometry"/>
+                </mxCell>
+                <mxCell id="urdf-fk" edge="1" parent="1" source="urdf" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="fk" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="urdf-repel" edge="1" parent="1" source="urdf" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=1;exitY=0.75;entryX=0;entryY=0.25;" target="repel" value="">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="600" y="155"/>
+                            <mxPoint x="600" y="272"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="state-fk" edge="1" parent="1" source="state" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0;exitY=0.25;entryX=0.8;entryY=0;" target="fk" value="">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="590" y="118"/>
+                            <mxPoint x="590" y="190"/>
+                            <mxPoint x="474" y="190"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="state-repel" edge="1" parent="1" source="state" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.3;exitY=1;entryX=0.5;entryY=0;" target="repel" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="state-pose" edge="1" parent="1" source="state" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.82;exitY=1;entryX=0.5;entryY=0;" target="pose" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="fk-servo" edge="1" parent="1" source="fk" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="servo" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="servo-inverse" edge="1" parent="1" source="servo" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="inverse" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="repel-combine" edge="1" parent="1" source="repel" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.3;entryY=0;" target="combine" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="pose-combine" edge="1" parent="1" source="pose" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.82;entryY=0;" target="combine" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="inverse-project" edge="1" parent="1" source="inverse" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.25;entryY=0;" target="project" value="q̇₁, J, J#">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="combine-project" edge="1" parent="1" source="combine" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.75;entryY=0;" target="project" value="q̇₂">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="project-integrate" edge="1" parent="1" source="project" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.5;strokeColor=#546983;fontSize=12;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="integrate" value="">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
