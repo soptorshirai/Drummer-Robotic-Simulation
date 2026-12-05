@@ -1,5 +1,6 @@
 """Publish an RViz-only G1 joint state on a regular ROS timer."""
 
+from concurrent.futures import ThreadPoolExecutor
 from math import isfinite
 import xml.etree.ElementTree as ET
 
@@ -32,7 +33,7 @@ BEAT_LINE = (
 
 
 class TrajectoryNode(Node):
-    def __init__(self):
+    def __init__(self, planner):
         super().__init__('drummer')
         description = self.declare_parameter('robot_description', '').value
         previous_recovery_end = 0.0
@@ -67,23 +68,18 @@ class TrajectoryNode(Node):
         self.qc = self.q0.copy()
         self.dt = 0.01
 
-        # Choose an arm for every beat, starting from the seated pose.
-        start = {self.jointnames[i]: float(self.q0[i]) for i in self.active_indices}
-        self.get_logger().info(f'Planning arms for {len(BEAT_LINE)} beats...')
-        self.beat_line, plan_log = assign_arms_sequencing(
-            self.kinematics, BEAT_LINE, start, DOWNSTROKE_S, RECOVERY_S, self.dt,
-        )
-        for entry in plan_log:
-            self.get_logger().info(format_plan_entry(entry))
-
-        # Set up the joint-state publisher and the 100 Hz timer.
+        # Publish the seated pose while the planner works from a separate command.
         self.pubjoint = self.create_publisher(JointState, 'joint_states', 10)
         self.start_time = None
         self.approach_starts = {}  # beat index -> tip position when its approach window opened
-        self.timer = self.create_timer(self.dt, self.update)
-        self.get_logger().info(
-            f'Playing {len(self.beat_line)} of {len(BEAT_LINE)} beats.'
+        self.beat_line = ()
+        start = {self.jointnames[i]: float(self.q0[i]) for i in self.active_indices}
+        self.get_logger().info(f'Planning arms for {len(BEAT_LINE)} beats...')
+        self.plan = planner.submit(
+            assign_arms_sequencing, self.kinematics, BEAT_LINE, start,
+            DOWNSTROKE_S, RECOVERY_S, self.dt,
         )
+        self.timer = self.create_timer(self.dt, self.update)
 
     def scheduled_target(self, elapsed, previous):
         """Return (arm, tip position, tip velocity) for elapsed playback seconds.
@@ -128,8 +124,17 @@ class TrajectoryNode(Node):
         return last[0], last[1], np.zeros(3)
 
     def update(self):
+        if self.plan is not None and self.plan.done():
+            self.beat_line, plan_log = self.plan.result()
+            self.plan = None
+            for entry in plan_log:
+                self.get_logger().info(format_plan_entry(entry))
+            self.get_logger().info(
+                f'Playing {len(self.beat_line)} of {len(BEAT_LINE)} beats.'
+            )
+
         now = self.get_clock().now()
-        if self.start_time is None and self.pubjoint.get_subscription_count():
+        if self.plan is None and self.start_time is None and self.pubjoint.get_subscription_count():
             self.start_time = now
         if self.start_time is not None and self.beat_line:
             previous = {
@@ -173,13 +178,14 @@ def format_plan_entry(entry):
 
 def main(args=None):
     rclpy.init(args=args)
-    node = None
     try:
-        node = TrajectoryNode()
-        rclpy.spin(node)
+        with ThreadPoolExecutor(max_workers=1) as planner:
+            node = TrajectoryNode(planner)
+            try:
+                rclpy.spin(node)
+            finally:
+                node.destroy_node()
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        if node is not None:
-            node.destroy_node()
         rclpy.try_shutdown()
