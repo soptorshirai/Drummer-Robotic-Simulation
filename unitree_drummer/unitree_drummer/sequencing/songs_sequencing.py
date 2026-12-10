@@ -107,3 +107,115 @@ SWEATER_WEATHER_BARS = ([_SW_VERSE_START] + [_SW_VERSE] * 2 + [_SW_VERSE_END] + 
 
 def sweater_weather_beat_line(start_s=3.0):
     return song_beat_line(SWEATER_WEATHER_BARS, SWEATER_WEATHER_BPM, start_s)
+
+
+# Simple Man (Lynyrd Skynyrd), simplified for two sticks. A slow ballad, about
+# 60 BPM with a 12/8 feel; its triplet hi-hat (0.33 s apart) is too fast for the
+# 0.35 s stroke limit, so the groove keeps the quarter-note pulse. The slow tempo
+# leaves time for crashes and tom fills. Bars are written on an eighth-note grid
+# (8 slots per bar, slot 1 = beat 1, slot 3 = beat 2, ...). No bass drum.
+# Each fill ends on beat 4, leaving a full beat to move to the next section's first drums.
+SIMPLE_MAN_BPM = 60.0
+_SM_VERSE = {1: ('hi_hat_head', 'snare_head'), 3: ('hi_hat_head', 'snare_head'),
+             5: ('hi_hat_head',), 7: ('hi_hat_head', 'snare_head')}
+_SM_VERSE_FILL = {1: ('hi_hat_head',), 3: ('hi_hat_head', 'snare_head'),
+                  5: ('left_rack_tom_head',), 7: ('floor_tom_head',)}
+_SM_CHORUS = {1: ('crash_head', 'snare_head'), 3: ('ride_head', 'snare_head'),
+              5: ('ride_head',), 7: ('ride_head', 'snare_head')}
+_SM_CHORUS_FILL = {1: ('ride_head',), 3: ('ride_head', 'snare_head'),
+                   5: ('snare_head',), 6: ('snare_head',), 7: ('floor_tom_head',)}
+_SM_END = {1: ('crash_head', 'snare_head')}  # crash + floor tom together is out of reach
+SIMPLE_MAN_BARS = ([_SM_VERSE] * 3 + [_SM_VERSE_FILL] + [_SM_CHORUS] * 3 + [_SM_CHORUS_FILL]
+                   + [_SM_VERSE] * 3 + [_SM_VERSE_FILL] + [_SM_CHORUS] * 3 + [_SM_CHORUS_FILL]
+                   + [_SM_END])
+
+
+def simple_man_beat_line(start_s=3.0):
+    return song_beat_line(SIMPLE_MAN_BARS, 2 * SIMPLE_MAN_BPM, start_s, beats_per_bar=8)
+
+
+# Nothing Else Matters (Metallica), simplified for two sticks. The drums play in
+# 6/8 at about 142 eighth notes per minute (0.42 s apart), so every eighth fits
+# the 0.35 s stroke limit. Bars use 6 eighth-note slots; the backbeat is on slot 4.
+# Verse: hi-hat on every eighth (left arm), snare on 4 (right arm).
+# Chorus: crash on every eighth (left arm), snare on 1 and 4 (right arm). The
+# arms cannot swap sides between eighths, so the chorus has no ride. (With the
+# crash only on 1 and 4 the stick waited longer over the cymbal and missed it.) A snare + floor
+# tom hit, then a rest, leads into each chorus. Ends on crash + snare. No bass drum.
+NOTHING_ELSE_MATTERS_EIGHTHS_PER_MIN = 142.0
+_NEM_VERSE_START = {1: ('hi_hat_head', 'snare_head'), 2: ('hi_hat_head',), 3: ('hi_hat_head',),
+                    4: ('hi_hat_head', 'snare_head'), 5: ('hi_hat_head',), 6: ('hi_hat_head',)}
+_NEM_VERSE = {1: ('hi_hat_head',), 2: ('hi_hat_head',), 3: ('hi_hat_head',),
+              4: ('hi_hat_head', 'snare_head'), 5: ('hi_hat_head',), 6: ('hi_hat_head',)}
+_NEM_FILL = {1: ('hi_hat_head',), 2: ('hi_hat_head',), 4: ('snare_head', 'floor_tom_head')}
+_NEM_CHORUS = {1: ('crash_head', 'snare_head'), 2: ('crash_head',), 3: ('crash_head',),
+               4: ('crash_head', 'snare_head'), 5: ('crash_head',), 6: ('crash_head',)}
+# Last chorus bar before a verse rests on 5 and 6 so the left arm can get back to the hi-hat.
+_NEM_CHORUS_END = {slot: drums for slot, drums in _NEM_CHORUS.items() if slot <= 4}
+_NEM_END = {1: ('crash_head', 'snare_head')}
+NOTHING_ELSE_MATTERS_BARS = ([_NEM_VERSE_START] + [_NEM_VERSE] * 6 + [_NEM_FILL]
+                             + [_NEM_CHORUS] * 3 + [_NEM_CHORUS_END]
+                             + [_NEM_VERSE_START] + [_NEM_VERSE] * 6 + [_NEM_FILL] + [_NEM_CHORUS] * 4
+                             + [_NEM_END])
+
+
+def nothing_else_matters_beat_line(start_s=3.0):
+    return song_beat_line(NOTHING_ELSE_MATTERS_BARS, NOTHING_ELSE_MATTERS_EIGHTHS_PER_MIN,
+                          start_s, beats_per_bar=6)
+
+
+# Back in Black (AC/DC), simplified for two sticks at about 94 BPM (0.64 s per
+# quarter; the eighth-note hi-hat is thinned to quarters, no bass drum).
+# Intro: the hi-hat count-in. Verse: hi-hat on every beat (left arm), snare on
+# 2 and 4 (right arm). Chorus: crash on every beat (left arm), snare on 2 and 4.
+# The left arm moves between hi-hat and crash, so the bar before each change
+# rests on beat 4. Ends on crash + snare.
+BACK_IN_BLACK_BPM = 94.0
+_BIB_COUNT_IN = {1: ('hi_hat_head',), 2: ('hi_hat_head',), 3: ('hi_hat_head',), 4: ('hi_hat_head',)}
+_BIB_VERSE_START = {1: ('hi_hat_head', 'snare_head'), 2: ('hi_hat_head', 'snare_head'),
+                    3: ('hi_hat_head',), 4: ('hi_hat_head', 'snare_head')}
+_BIB_VERSE = {1: ('hi_hat_head',), 2: ('hi_hat_head', 'snare_head'),
+              3: ('hi_hat_head',), 4: ('hi_hat_head', 'snare_head')}
+_BIB_VERSE_END = {1: ('hi_hat_head',), 2: ('hi_hat_head', 'snare_head'), 3: ('hi_hat_head',)}
+_BIB_CHORUS = {1: ('crash_head',), 2: ('crash_head', 'snare_head'),
+               3: ('crash_head',), 4: ('crash_head', 'snare_head')}
+_BIB_CHORUS_END = {1: ('crash_head',), 2: ('crash_head', 'snare_head'), 3: ('crash_head',)}
+_BIB_END = {1: ('crash_head', 'snare_head')}
+BACK_IN_BLACK_BARS = ([_BIB_COUNT_IN] * 2
+                      + [_BIB_VERSE_START] + [_BIB_VERSE] * 2 + [_BIB_VERSE_END]
+                      + [_BIB_CHORUS] * 3 + [_BIB_CHORUS_END]
+                      + [_BIB_VERSE_START] + [_BIB_VERSE] * 2 + [_BIB_VERSE_END]
+                      + [_BIB_CHORUS] * 3 + [_BIB_CHORUS_END] + [_BIB_END])
+
+
+def back_in_black_beat_line(start_s=3.0):
+    return song_beat_line(BACK_IN_BLACK_BARS, BACK_IN_BLACK_BPM, start_s)
+
+
+# Back in Black with every hi-hat eighth note (still no bass drum), slowed down
+# until all of it fits: at 85 BPM (instead of about 94) every note lands. Bars use 8 eighth-note slots: hi-hat on every eighth,
+# snare on 2 and 4 (slots 3 and 7). The chorus moves the eighths to the crash.
+BACK_IN_BLACK_FULL_BPM = 85.0  # eighths 0.353 s apart: the fastest tempo the 0.35 s stroke allows
+_BIBF_COUNT_IN = {slot: ('hi_hat_head',) for slot in range(1, 9)}
+# The first count-in hit adds the snare so the right arm is on it before the verse
+# (at eighth-note speed it never has time to get there later).
+_BIBF_FIRST_COUNT_IN = {**_BIBF_COUNT_IN, 1: ('hi_hat_head', 'snare_head')}
+_BIBF_VERSE_START = {**_BIBF_COUNT_IN, 1: ('hi_hat_head', 'snare_head'),
+                     3: ('hi_hat_head', 'snare_head'), 7: ('hi_hat_head', 'snare_head')}
+_BIBF_VERSE = {**_BIBF_COUNT_IN, 3: ('hi_hat_head', 'snare_head'), 7: ('hi_hat_head', 'snare_head')}
+_BIBF_VERSE_END = {slot: drums for slot, drums in _BIBF_VERSE.items() if slot <= 5}
+_BIBF_CHORUS = {slot: tuple('crash_head' if d == 'hi_hat_head' else d for d in drums)
+                for slot, drums in _BIBF_VERSE.items()}
+_BIBF_CHORUS_START = {**_BIBF_CHORUS, 1: ('crash_head', 'snare_head')}
+_BIBF_CHORUS_END = {slot: drums for slot, drums in _BIBF_CHORUS.items() if slot <= 5}
+_BIBF_END = {1: ('crash_head', 'snare_head')}
+BACK_IN_BLACK_FULL_BARS = ([_BIBF_FIRST_COUNT_IN, _BIBF_COUNT_IN]
+                           + [_BIBF_VERSE_START] + [_BIBF_VERSE] * 2 + [_BIBF_VERSE_END]
+                           + [_BIBF_CHORUS_START] + [_BIBF_CHORUS] * 2 + [_BIBF_CHORUS_END]
+                           + [_BIBF_VERSE_START] + [_BIBF_VERSE] * 2 + [_BIBF_VERSE_END]
+                           + [_BIBF_CHORUS_START] + [_BIBF_CHORUS] * 2 + [_BIBF_CHORUS_END]
+                           + [_BIBF_END])
+
+
+def back_in_black_full_beat_line(start_s=3.0, bpm=BACK_IN_BLACK_FULL_BPM):
+    return song_beat_line(BACK_IN_BLACK_FULL_BARS, 2 * bpm, start_s, beats_per_bar=8)

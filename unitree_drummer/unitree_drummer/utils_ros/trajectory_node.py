@@ -20,7 +20,8 @@ from ..sequencing.drum_targets_sequencing import DRUM_TARGETS
 from ..sequencing.assign_arms_sequencing import assign_arms_sequencing
 from ..sequencing.songs_sequencing import (
     runaway_baby_beat_line, whiplash_beat_line, ba_dum_tss_beat_line, BA_DUM_TSS_PATTERN,
-    sweater_weather_beat_line,
+    sweater_weather_beat_line, simple_man_beat_line, nothing_else_matters_beat_line,
+    back_in_black_beat_line, back_in_black_full_beat_line,
 )
 from ..sequencing.live_hits_sequencing import schedule_live_hit, schedule_live_pattern
 from ..primary_task.approach_trajectory_primarytask import approach_trajectory_primarytask
@@ -83,9 +84,17 @@ WHIPLASH = whiplash_beat_line()
 BA_DUM_TSS = ba_dum_tss_beat_line()
 # Sweater Weather (The Neighbourhood) at 124 BPM: hi-hat verse, ride chorus, snare on 2 and 4.
 SWEATER_WEATHER = sweater_weather_beat_line()
+# Simple Man (Lynyrd Skynyrd) at about 60 BPM: hi-hat verse, crash + ride chorus, tom fills.
+SIMPLE_MAN = simple_man_beat_line()
+# Nothing Else Matters (Metallica) in 6/8, eighths at 142/min: hi-hat verse, crash + snare chorus.
+NOTHING_ELSE_MATTERS = nothing_else_matters_beat_line()
+# Back in Black (AC/DC) at 94 BPM: hi-hat count-in and verse, crash chorus, snare on 2 and 4.
+BACK_IN_BLACK = back_in_black_beat_line()
+# Back in Black with every hi-hat eighth, slowed to 85 BPM so all of it lands.
+BACK_IN_BLACK_FULL = back_in_black_full_beat_line()
 
 # Notes are (elapsed seconds, drum). Equal timestamps play together.
-BEAT_LINE = RUNAWAY_BABY  # switch this to WHIPLASH, BA_DUM_TSS, SWEATER_WEATHER or an edge case (e.g. SINGULARITY_EDGE_CASE)
+BEAT_LINE = RUNAWAY_BABY  # switch this to WHIPLASH, BA_DUM_TSS, SWEATER_WEATHER, SIMPLE_MAN, NOTHING_ELSE_MATTERS, BACK_IN_BLACK, BACK_IN_BLACK_FULL or an edge case (e.g. SINGULARITY_EDGE_CASE)
 
 class TrajectoryNode(Node):
     def __init__(self, planner):
