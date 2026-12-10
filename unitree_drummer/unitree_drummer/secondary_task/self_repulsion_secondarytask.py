@@ -6,6 +6,11 @@ from ..utils_ros.TransformHelpers import crossmat
 ARM_ARM_DISTANCE = 0.16    # meters
 ARM_TORSO_DISTANCE = 0.21  # meters
 TORSO_MARGIN = 0.03       # meters of clearance where the push starts
+ARM_RADIUS = 0.04         # meters, half-thickness of the arm links (1.1x scale)
+
+# torso_link collision mesh bounding box, in the torso_link frame, at g1_scale 1.1
+TORSO_LO = np.array([-0.074, -0.119, -0.011])
+TORSO_HI = np.array([ 0.092,  0.119,  0.330])
 
 def arm_points(arm_chains, q):
     """Points along one arm and stick, with their position Jacobians."""

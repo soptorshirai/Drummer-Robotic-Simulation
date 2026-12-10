@@ -1,5 +1,6 @@
 """Drum contact and hover targets in the pelvis frame."""
 from dataclasses import dataclass
+import numpy as np
 
 
 @dataclass(frozen=True)
@@ -39,3 +40,15 @@ DRUM_TARGETS = {
         hover=(0.78781, 0.49696, 0.56815),
     ),
 }
+
+DRUM_RADIUS = {
+    'hi_hat_head': 0.18, 'snare_head': 0.18, 'ride_head': 0.25,
+    'left_rack_tom_head': 0.15, 'right_rack_tom_head': 0.15,
+    'floor_tom_head': 0.20, 'crash_head': 0.22,
+}
+
+def drum_disc(name):
+    t = DRUM_TARGETS[name]
+    c = np.asarray(t.contact)
+    n = np.asarray(t.hover) - c
+    return c, n / np.linalg.norm(n), DRUM_RADIUS[name]
