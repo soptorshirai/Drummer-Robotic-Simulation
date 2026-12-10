@@ -1,4 +1,4 @@
-"""Whole-body kinematics: combines the primary task, secondary tasks, and sequencing.
+﻿"""Whole-body kinematics: combines the primary task, secondary tasks, and sequencing.
 
     primary_task/    -> what the stick tip must do
     secondary_task/  -> what the spare (null-space) joints do

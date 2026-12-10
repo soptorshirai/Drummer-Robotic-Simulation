@@ -96,7 +96,7 @@ def generate_launch_description():
             'kit_urdf', default_value=str(Path.cwd() / 'drum_kit' / 'drum_kit.urdf'),
         ),
         DeclareLaunchArgument(
-            'g1_scale', default_value='1.10', description='Uniform scale of the simulated G1',
+            'g1_scale', default_value='1.1', description='Uniform scale of the simulated G1',
         ),
         DeclareLaunchArgument('kit_z', default_value='-0.65'),
         DeclareLaunchArgument('rviz', default_value='true'),

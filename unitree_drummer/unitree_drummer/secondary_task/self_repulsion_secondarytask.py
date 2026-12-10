@@ -6,6 +6,10 @@ from ..utils_ros.TransformHelpers import crossmat
 ARM_ARM_DISTANCE = 0.16    # meters
 ARM_TORSO_DISTANCE = 0.21  # meters
 TORSO_MARGIN = 0.03       # meters of clearance where the push starts
+# Axis-aligned torso-link mesh bounds (meters), measured from torso_link origin.
+TORSO_LO = np.array([-0.067, -0.108, -0.010])
+TORSO_HI = np.array([0.084, 0.108, 0.300])
+ARM_RADIUS = 0.045        # approximate radius of the arm links, in meters
 
 def arm_points(arm_chains, q):
     """Points along one arm and stick, with their position Jacobians."""

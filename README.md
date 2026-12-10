@@ -16,6 +16,6 @@ If your checkout is elsewhere, use its project root in the first command. RViz o
 
 After editing the kit URDF or RViz config, stop the launch with **Ctrl+C** and rerun the last command. To adjust the kit height, launch with `kit_z:=-0.65` and change the value as needed.
 
-The simulated G1 is 10% larger by default, including its drumsticks. Pass `g1_scale:=1.0` to use the original size. Both RViz and the kinematics node use the scaled joint offsets.
+The simulated G1 uses its original URDF size by default, including its drumsticks. Pass `g1_scale:=1.10` to enlarge it by 10%. Both RViz and the kinematics node use the same scaled joint offsets.
 
 See the [package README](unitree_drummer/README.md) for chart and kinematics details.

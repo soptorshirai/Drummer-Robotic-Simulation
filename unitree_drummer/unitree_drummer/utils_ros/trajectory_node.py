@@ -24,12 +24,9 @@ RECOVERY_S = 0.20
 # Notes are (elapsed seconds, drum). Equal timestamps play together.
 BEAT_LINE = (
     (5.0, 'crash_head'),
-    (6.0, 'floor_tom_head'),
-    (8.0, 'snare_head'),
-    (8.0, 'floor_tom_head'),
-    (8.5, 'snare_head'),
-    (9.0, 'floor_tom_head'),
-    (12.0, 'floor_tom_head'),
+    (5.0, 'snare_head'),
+    (8.0, 'crash_head'),
+    (8.0, 'ride_head'),
 )
 
 
@@ -164,6 +161,11 @@ def format_plan_entry(entry):
 
     head = f"t={entry['time']:.2f}s {entry['drum']}"
     arms = ' | '.join(arm_summary(arm) for arm in ('left', 'right'))
+    if entry.get('fallback'):
+        if entry['arm'] is None:
+            return f"{head} -> skipped; lower-cost simultaneous note selected | {arms}"
+        status = 'single-hit fallback' if entry.get('fallback_feasible') else 'best-effort single-hit fallback'
+        return f"{head} -> {entry['arm']} ({status}; partner skipped) | {arms}"
     if entry.get('paired') and entry['arm'] is None:
         return f"{head} -> SKIPPED: neither two-arm assignment is feasible | {arms}"
     if entry['arm'] is None:
