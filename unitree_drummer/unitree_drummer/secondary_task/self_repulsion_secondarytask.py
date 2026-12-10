@@ -68,6 +68,8 @@ def torso_clearance(torso_frame, pa):
         normal[i % 3] = -1.0 if i < 3 else 1.0
         dist = -gaps[i]
     offset = R @ closest
+    # For a point attached to the torso: v_point = v_torso + omega x offset.
+    # Thus Jc = Jv - [offset]_x Jw, where [offset]_x v = offset x v.
     Jc = Jv - crossmat(offset) @ Jw              # same trick as the old torso_points
     return dist, R @ normal, Jc
 
@@ -77,7 +79,15 @@ def self_repulsion_secondarytask(arm_chains, torso_chain, q):
     right = arm_points(arm_chains['right'], q)
 
     tau = np.zeros(len(q))
-    # Arm vs arm: unchanged
+    # Arm vs arm: d = ||pa - pb||, n = (pa - pb)/d, D = ARM_ARM_DISTANCE.
+    # The virtual push is F = max(0, D - d) * n: zero outside the margin,
+    # increasing linearly inward. Away from d=0, this is the negative gradient
+    # of the proximity penalty U = 0.5 * max(0, D - d)**2.
+    # Relative velocity is (Ja - Jb) @ qdot, so map each push to joint space
+    # with tau += (Ja - Jb).T @ F. These are motion preferences, not motor
+    # torques; move_tips applies gains and the damped null-space mapping.
+    # The distance floor prevents division by zero but gives no escape
+    # direction when the two points coincide exactly (diff == 0).
     for (pa, Ja) in left:
         for (pb, Jb) in right:
             diff = pa - pb
@@ -85,7 +95,11 @@ def self_repulsion_secondarytask(arm_chains, torso_chain, q):
             if dist < ARM_ARM_DISTANCE:
                 tau += (Ja - Jb).T @ ((ARM_ARM_DISTANCE - dist) * diff / dist)
 
-    # Arm vs torso surface
+    # Arm vs torso: clearance = signed_distance_to_box - ARM_RADIUS.
+    # F = max(0, TORSO_MARGIN - clearance) * outward_normal.
+    # Negative signed distance means inside the box; torso_clearance chooses
+    # the nearest exit face. Since the torso also moves, use the relative
+    # Jacobian: tau += (Ja - Jc).T @ F, not just Ja.T @ F.
     torso_frame = torso_chain.fkin(q)
     for pa, Ja in left + right:
         dist, n, Jc = torso_clearance(torso_frame, pa)

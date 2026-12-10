@@ -25,6 +25,8 @@ To play the drums live from your keyboard, launch with `keyboard:=true` and run 
 ros2 launch unitree_drummer drummer.launch.py spline:=quintic
 ```
 
+**Videos without ROS:** [tools/render_video.py](../tools/render_video.py) renders an MP4 of any beat line, with drum sounds, using the node's own motion code. See [tools/README.md](../tools/README.md).
+
 Songs are in [songs_sequencing.py](unitree_drummer/sequencing/songs_sequencing.py): *Runaway Baby* (164 BPM, the default `BEAT_LINE`), *Sweater Weather* (124 BPM, `SWEATER_WEATHER`), *Simple Man* (60 BPM, `SIMPLE_MAN`), *Nothing Else Matters* (6/8, `NOTHING_ELSE_MATTERS`), *Back in Black* (94 BPM, `BACK_IN_BLACK`; every eighth at 85 BPM, `BACK_IN_BLACK_FULL`), the *Whiplash* solo (330 BPM, simplified, `WHIPLASH`) and the "ba dum tss" sting (`BA_DUM_TSS`). To play one, set `BEAT_LINE` to it in [trajectory_node.py](unitree_drummer/utils_ros/trajectory_node.py). At its tempo, 17 of the solo's 60 notes are out of reach; those are skipped (and flash red with `flash:=true`).
 
 The default kit uses an STL converted from the downloaded OBJ in [drum_kit](../drum_kit) so RViz can display the detailed geometry. The URDF supplies a single display color. The original OBJ, MTL, and textures are kept together for use in other viewers. The drumhead frames are initial estimates from the mesh and can be adjusted in [drum_kit.urdf](../drum_kit/drum_kit.urdf) after checking them in RViz.
