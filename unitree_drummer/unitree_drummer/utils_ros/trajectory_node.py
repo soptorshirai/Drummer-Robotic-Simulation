@@ -1,7 +1,8 @@
 """Publish an RViz-only G1 joint state on a regular ROS timer."""
 
 from concurrent.futures import ThreadPoolExecutor
-from math import isfinite
+from itertools import groupby
+from math import isclose, isfinite
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -20,13 +21,13 @@ from ..primary_task.approach_trajectory_primarytask import approach_trajectory_p
 DOWNSTROKE_S = 0.15
 RECOVERY_S = 0.20
 
-# Example beat line: (time, drum). The arm for each beat is chosen at startup.
-# Times are seconds after playback starts. Half the tempo of the first version
-# (gaps 0.5/1.0/0.5/1.5 s -> 1.0/2.0/1.0/3.0 s), so every approach window is >= 0.65 s.
+# Notes are (elapsed seconds, drum). Equal timestamps play together.
 BEAT_LINE = (
     (5.0, 'crash_head'),
     (6.0, 'floor_tom_head'),
     (8.0, 'snare_head'),
+    (8.0, 'floor_tom_head'),
+    (8.5, 'snare_head'),
     (9.0, 'floor_tom_head'),
     (12.0, 'floor_tom_head'),
 )
@@ -37,10 +38,18 @@ class TrajectoryNode(Node):
         super().__init__('drummer')
         description = self.declare_parameter('robot_description', '').value
         previous_recovery_end = 0.0
-        for beat_time, drum in BEAT_LINE:
-            if drum not in DRUM_TARGETS:
-                raise ValueError(f'Unknown drum target {drum!r}')
-            if not isfinite(beat_time) or beat_time - DOWNSTROKE_S < previous_recovery_end:
+        for beat_time, group in groupby(BEAT_LINE, key=lambda beat: beat[0]):
+            drums = [drum for _, drum in group]
+            if len(drums) > 2:
+                raise ValueError(f'At most two notes can play at {beat_time}s')
+            for drum in drums:
+                if drum not in DRUM_TARGETS:
+                    raise ValueError(f'Unknown drum target {drum!r}')
+            start = beat_time - DOWNSTROKE_S
+            if not isfinite(beat_time) or (
+                start < previous_recovery_end
+                and not isclose(start, previous_recovery_end, rel_tol=0.0, abs_tol=1e-12)
+            ):
                 raise ValueError(f'Beat at {beat_time}s leaves no room for its full stroke')
             previous_recovery_end = beat_time + RECOVERY_S
 
@@ -71,7 +80,7 @@ class TrajectoryNode(Node):
         # Publish the seated pose while the planner works from a separate command.
         self.pubjoint = self.create_publisher(JointState, 'joint_states', 10)
         self.start_time = None
-        self.approach_starts = {}  # beat index -> tip position when its approach window opened
+        self.approach_starts = {}  # (beat time, arm) -> starting tip position
         self.beat_line = ()
         start = {self.jointnames[i]: float(self.q0[i]) for i in self.active_indices}
         self.get_logger().info(f'Planning arms for {len(BEAT_LINE)} beats...')
@@ -81,47 +90,37 @@ class TrajectoryNode(Node):
         )
         self.timer = self.create_timer(self.dt, self.update)
 
-    def scheduled_target(self, elapsed, previous):
-        """Return (arm, tip position, tip velocity) for elapsed playback seconds.
-
-        previous holds the current active joint positions. The approach to each beat
-        starts from wherever that arm's tip is when its window opens.
-        """
+    def scheduled_targets(self, elapsed, previous):
+        """Return the tip references for the current beat group."""
         window_start = 0.0
-        last = None
-        # Iterate through the beat line to find the current target based on elapsed time.
-        for index, (beat_time, drum, arm) in enumerate(self.beat_line):
-            drum_target = DRUM_TARGETS[drum]
-            hover = np.asarray(drum_target.hover, dtype=float)
-            contact = np.asarray(drum_target.contact, dtype=float)
+        targets = {}
+        for beat_time, group in groupby(self.beat_line, key=lambda beat: beat[0]):
             downstroke_start = beat_time - DOWNSTROKE_S
-
-            # Timed approach to hover, starting from the tip's position when the window opened
-            if elapsed < downstroke_start:
-                if index not in self.approach_starts:
-                    self.approach_starts[index] = self.kinematics.tip_position(previous, arm)
-                position, velocity = approach_trajectory_primarytask(
-                    elapsed - window_start, downstroke_start - window_start,
-                    self.approach_starts[index], hover,
-                )
-                return arm, position, velocity
-
-            # Downstroke: hover -> contact
-            if elapsed < beat_time:
-                position, velocity = goto(elapsed - downstroke_start, DOWNSTROKE_S, hover, contact)
-                return arm, position, velocity
-
-            # Recovery: contact -> hover
             recovery_end = beat_time + RECOVERY_S
+            targets = {}
+            for _, drum, arm in group:
+                drum_target = DRUM_TARGETS[drum]
+                hover = np.asarray(drum_target.hover, dtype=float)
+                contact = np.asarray(drum_target.contact, dtype=float)
+                if elapsed < downstroke_start:
+                    key = (beat_time, arm)
+                    if key not in self.approach_starts:
+                        self.approach_starts[key] = self.kinematics.tip_position(previous, arm)
+                    reference = approach_trajectory_primarytask(
+                        elapsed - window_start, downstroke_start - window_start,
+                        self.approach_starts[key], hover,
+                    )
+                elif elapsed < beat_time:
+                    reference = goto(elapsed - downstroke_start, DOWNSTROKE_S, hover, contact)
+                elif elapsed < recovery_end:
+                    reference = goto(elapsed - beat_time, RECOVERY_S, contact, hover)
+                else:
+                    reference = (hover, np.zeros(3))
+                targets[arm] = reference
             if elapsed < recovery_end:
-                position, velocity = goto(elapsed - beat_time, RECOVERY_S, contact, hover)
-                return arm, position, velocity
-
+                break
             window_start = recovery_end
-            last = (arm, hover)
-
-        # After the last beat, hold the last hover.
-        return last[0], last[1], np.zeros(3)
+        return targets
 
     def update(self):
         if self.plan is not None and self.plan.done():
@@ -141,15 +140,8 @@ class TrajectoryNode(Node):
                 self.jointnames[i]: float(self.qc[i]) for i in self.active_indices
             }
             elapsed = (now - self.start_time).nanoseconds / 1e9
-            active_arm, target, target_velocity = self.scheduled_target(elapsed, previous)
-
-            command = self.kinematics.move_tip(
-                target_position=target,
-                previous=previous,
-                arm=active_arm,
-                dt=self.dt,
-                target_velocity=target_velocity,
-            )
+            targets = self.scheduled_targets(elapsed, previous)
+            command = self.kinematics.move_tips(targets, previous, self.dt)
             for i in self.active_indices:
                 self.qc[i] = command[self.jointnames[i]]
 
@@ -170,6 +162,8 @@ def format_plan_entry(entry):
 
     head = f"t={entry['time']:.2f}s {entry['drum']}"
     arms = ' | '.join(arm_summary(arm) for arm in ('left', 'right'))
+    if entry.get('paired') and entry['arm'] is None:
+        return f"{head} -> SKIPPED: neither two-arm assignment is feasible | {arms}"
     if entry['arm'] is None:
         return (f"{head} -> SKIPPED: neither arm reaches hover within "
                 f"{entry['window']:.2f}s at legal joint speed | {arms}")

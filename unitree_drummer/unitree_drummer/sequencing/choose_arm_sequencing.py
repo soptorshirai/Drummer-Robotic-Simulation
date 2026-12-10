@@ -21,38 +21,44 @@ def crossover(kinematics, q):
     return max(0.0, y_right - y_left)
 
 
-def arm_cost(kinematics, target_position, previous, arm, dt=0.01, window=1.0):
-    """Simulate one arm's timed approach to target_position and return its cost.
+def approach_cost(kinematics, targets, previous, dt, window):
+    """Score one or two simultaneous approaches using a single robot state.
 
-    The tip follows the same spline the playback uses (approach_trajectory_primarytask)
-    over the free time `window`. The arm is ruled out (cost inf) if the tip ends more than
-    REACH_TOLERANCE from the target, or if any joint exceeds its URDF velocity limit.
+    Targets maps each active arm to its hover position. The cost is infinite
+    if any tip ends outside the reach tolerance or any joint exceeds its speed limit.
 
     Returns (cost, terms, info, command):
-      info:    {'error': final tip error (m), 'speed': peak |qdot| / limit (1.0 = at the limit)}
+      info:    {'error': largest final tip error (m), 'speed': peak |qdot| / limit}
       command: the simulated final joint state
     """
-    chain = kinematics.left_chain if arm == 'left' else kinematics.right_chain
-    pd = np.asarray(target_position, dtype=float)
+    chains = {'left': kinematics.left_chain, 'right': kinematics.right_chain}
+    goals = {arm: np.asarray(position, dtype=float) for arm, position in targets.items()}
     command = previous.copy()
     q = np.array([command[name] for name in kinematics.active_joints])
-    p_start = chain.fkin(q)[0]
-    distance = np.linalg.norm(pd - p_start)
-    error = distance
+    starts = {arm: chains[arm].fkin(q)[0] for arm in goals}
+    distances = [np.linalg.norm(goals[arm] - starts[arm]) for arm in goals]
+    distance = sum(distances)
+    error = max(distances)
     effort, worst_cond, worst_cross, worst_speed = 0.0, 0.0, crossover(kinematics, q), 0.0
 
     steps = int(round(approach_duration(window) / dt))
     for k in range(steps):
-        p_ref, v_ref = approach_trajectory_primarytask((k + 1) * dt, window, p_start, pd)
-        command = kinematics.move_tip(p_ref, command, arm, dt, target_velocity=v_ref)
+        references = {
+            arm: approach_trajectory_primarytask((k + 1) * dt, window, starts[arm], goal)
+            for arm, goal in goals.items()
+        }
+        command = kinematics.move_tips(references, command, dt)
         q_new = np.array([command[name] for name in kinematics.active_joints])
         effort += np.linalg.norm(q_new - q)              # total joint travel
         worst_speed = max(worst_speed, np.max(np.abs(q_new - q) / dt / kinematics.qdot_max))
         q = q_new
-        p, _, J, _ = chain.fkin(q)
-        worst_cond = max(worst_cond, np.linalg.cond(J))  # HW7 Problem 1
+        errors = []
+        for arm, goal in goals.items():
+            p, _, J, _ = chains[arm].fkin(q)
+            worst_cond = max(worst_cond, np.linalg.cond(J))
+            errors.append(np.linalg.norm(goal - p))
         worst_cross = max(worst_cross, crossover(kinematics, q))
-        error = np.linalg.norm(pd - p)
+        error = max(errors)
 
     terms = {
         'distance': W_DIST * distance / DIST_SCALE,
@@ -67,8 +73,10 @@ def arm_cost(kinematics, target_position, previous, arm, dt=0.01, window=1.0):
 
 def choose_arm_sequencing(kinematics, target_position, previous, dt=0.01, window=1.0):
     """Return the cheapest arm that can reach the target within `window` seconds, or None."""
-    results = {arm: arm_cost(kinematics, target_position, previous, arm, dt, window)
-               for arm in ('left', 'right')}
+    results = {
+        arm: approach_cost(kinematics, {arm: target_position}, previous, dt, window)
+        for arm in ('left', 'right')
+    }
     best = min(results, key=lambda arm: results[arm][0])
     if not np.isfinite(results[best][0]):
         best = None

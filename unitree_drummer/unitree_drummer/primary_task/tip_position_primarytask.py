@@ -10,6 +10,11 @@ def tip_position_primarytask(chain, q, target_position, lam, max_tip_speed, gamm
     and the feedback term corrects what is left over.
     Uses ALL active joints, so the waist (and idle arm columns, which are zero) are included.
     """
+    J, v = tip_position_reference(chain, q, target_position, lam, max_tip_speed, target_velocity)
+    return solve_tip_positions(J, v, gamma)
+
+
+def tip_position_reference(chain, q, target_position, lam, max_tip_speed, target_velocity):
     pc, _, J, _ = chain.fkin(q)
 
     pd = np.asarray(target_position, dtype=float).reshape(3)
@@ -19,7 +24,10 @@ def tip_position_primarytask(chain, q, target_position, lam, max_tip_speed, gamm
     if speed > max_tip_speed:
         v *= max_tip_speed / speed
 
-    # Damped inverse --> HW7 Problem 3
-    Jinv = J.T @ np.linalg.inv(J @ J.T + gamma**2 * np.eye(3))
+    return J, v
+
+
+def solve_tip_positions(J, v, gamma):
+    Jinv = np.linalg.solve(J @ J.T + gamma**2 * np.eye(J.shape[0]), J).T
     qdot1 = Jinv @ v
     return qdot1, J, Jinv

@@ -74,7 +74,6 @@ All target positions and velocities are expressed in the pelvis frame. Every cha
 | `make_chain(frame)` | Builds a chain from `pelvis` to the given frame, using the shared joint order. |
 | `move_tip(target_position, previous, arm, dt, target_velocity)` | Forms `q` from the previous joint command, solves primary and secondary velocities, integrates and clamps the result, then returns a new joint-name-to-position map. |
 | `tip_position(previous, arm)` | Evaluates the selected tip's current position from the joint command. Playback uses it to start each approach from the current tip. |
-| `arm_cost(...)` | Delegates one candidate approach simulation to the sequencing module. |
 | `choose_arm(...)` | Delegates arm comparison to the sequencing module. |
 
 ```text
@@ -129,7 +128,7 @@ The repulsion acts on sampled points and enters the solver as a soft motion pref
 | --- | --- | --- |
 | `drum_targets_sequencing.py` | `DrumTarget`, `DRUM_TARGETS` | Defines an immutable contact/hover pair and the pelvis-frame lookup for seven drumheads. Hover sits 5 cm along the drumhead's local +Z. Coordinates are baked in for the default kit height. |
 | `choose_arm_sequencing.py` | `crossover(kinematics, q)` | Measures how far the right tip has moved left of the left tip along pelvis Y. |
-| `choose_arm_sequencing.py` | `arm_cost(kinematics, target_position, previous, arm, dt, window)` | Simulates one approach with repeated `move_tip` calls. Scores initial tip distance, total joint travel, worst Jacobian conditioning, and worst crossover. A final error over 15 mm or a simulated joint speed above its URDF limit yields infinite cost. Returns cost, terms, diagnostics, and the final simulated command. |
+| `choose_arm_sequencing.py` | `approach_cost(kinematics, targets, previous, dt, window)` | Simulates one or two arms approaching their hover targets with repeated `move_tips` calls. Scores initial tip distance, total joint travel, worst Jacobian conditioning, and worst crossover. A final tip error over 15 mm or a simulated joint speed above its URDF limit yields infinite cost. Returns cost, terms, diagnostics, and the final simulated command. |
 | `choose_arm_sequencing.py` | `choose_arm_sequencing(kinematics, target_position, previous, dt, window)` | Scores both arms from the same state and returns the cheapest feasible arm with both sets of diagnostics. Returns `None` for the arm when neither cost is finite. |
 | `assign_arms_sequencing.py` | `assign_arms_sequencing(kinematics, beats, start_command, downstroke_s, recovery_s, dt)` | Processes beats in time order. Computes the free window before each downstroke, carries forward only accepted beats, and returns the assigned `(time, drum, arm)` tuples plus a log for every input beat. |
 

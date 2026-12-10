@@ -9,12 +9,12 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 from .KinematicChain import KinematicChain
-from .primary_task.tip_position_primarytask import tip_position_primarytask
+from .primary_task.tip_position_primarytask import solve_tip_positions, tip_position_reference
 from .secondary_task.comfortable_pose_secondarytask import (
     comfortable_pose, comfortable_pose_secondarytask,
 )
 from .secondary_task.self_repulsion_secondarytask import self_repulsion_secondarytask
-from .sequencing.choose_arm_sequencing import arm_cost, choose_arm_sequencing
+from .sequencing.choose_arm_sequencing import choose_arm_sequencing
 
 BASE_FRAME = 'pelvis'
 TIP_FRAMES = ('left_drumstick_tip', 'right_drumstick_tip')
@@ -78,16 +78,22 @@ class DrummerKinematics:
         target_velocity: tuple[float, float, float] | None = None,
     ) -> dict[str, float]:
         """Take one IK update along a tip reference (point + velocity) in the pelvis frame."""
-        if arm not in ('left', 'right'):
-            raise ValueError("arm must be 'left' or 'right'")
+        return self.move_tips({arm: (target_position, target_velocity)}, previous, dt)
 
-        chain = self.left_chain if arm == 'left' else self.right_chain
+    def move_tips(self, targets, previous, dt=0.01):
+        """Track all requested stick tips with one shared joint command."""
         q = np.array([previous[name] for name in self.active_joints])
-
-        # Primary task: stick tip position, with velocity feed-forward
-        qdot1, J, Jinv = tip_position_primarytask(
-            chain, q, target_position, self.lam, self.max_tip_speed, self.gamma,
-            target_velocity,
+        chains = {'left': self.left_chain, 'right': self.right_chain}
+        jacobians, velocities = [], []
+        for arm, (position, velocity) in targets.items():
+            if arm not in chains:
+                raise ValueError("arm must be 'left' or 'right'")
+            J, v = tip_position_reference(chains[arm], q, position, self.lam,
+                                          self.max_tip_speed, velocity)
+            jacobians.append(J)
+            velocities.append(v)
+        qdot1, J, Jinv = solve_tip_positions(
+            np.vstack(jacobians), np.concatenate(velocities), self.gamma,
         )
 
         # Secondary task: repulsion + comfortable pose, projected into the null space
@@ -106,8 +112,5 @@ class DrummerKinematics:
         return chain.fkin(q)[0]
 
     # Sequencing: arm choice
-    def arm_cost(self, target_position, previous, arm, dt=0.01, window=1.0):
-        return arm_cost(self, target_position, previous, arm, dt, window)
-
     def choose_arm(self, target_position, previous, dt=0.01, window=1.0):
         return choose_arm_sequencing(self, target_position, previous, dt, window)
