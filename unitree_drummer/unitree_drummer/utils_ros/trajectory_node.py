@@ -22,14 +22,52 @@ from ..primary_task.approach_trajectory_primarytask import approach_duration
 DOWNSTROKE_S = 0.15
 RECOVERY_S = 0.20
 
-# Notes are (elapsed seconds, drum). Equal timestamps play together.
-BEAT_LINE = (
-    (5.0, 'crash_head'),
+# Edge case: two drum positionsthat are unreachable by both arms, but are included to test the planner's handling of infeasible notes.
+UNREACHABLE_EDGE_CASE = (
+    (1.0, 'snare_head'),
+    (1.0, 'floor_tom_head'),
+    (3.0, 'crash_head'),
+    (3.0, 'ride_head'),
     (5.0, 'snare_head'),
-    (8.0, 'crash_head'),
-    (8.0, 'ride_head'),
+    (5.0, 'left_rack_tom_head'),
 )
 
+# Two 0.5 s note intervals compare large travel with nearby targets.
+# The first pair (crash -> floor tom) is far apart; the second pair
+# (left rack tom -> right rack tom) is close. Compare their planner log entries.
+TIMES_EDGE_CASE = (
+    (1.0, 'snare_head'),
+    (1.0, 'floor_tom_head'),
+    (1.5, 'crash_head'),
+    (3.0, 'left_rack_tom_head'),
+    (3.5, 'right_rack_tom_head'),
+)
+
+# Each simultaneous pair is on one side of the robot, so one arm must cross.
+# The 3 s gap gives enough approach time to isolate the crossover behavior.
+CROSS_EDGE_CASE = (
+    (2.0, 'floor_tom_head'),
+    (2.0, 'left_rack_tom_head'),
+    (2.5, 'floor_tom_head'),
+    (2.5, 'left_rack_tom_head'),
+    (3.0, 'floor_tom_head'),
+    (3.0, 'left_rack_tom_head'),
+    (4.0, 'left_rack_tom_head'),
+    (4.0, 'snare_head'),
+)
+
+# Singularity stress chart: these targets sit near the edges of the kit's
+# workspace. The 3 s spacing gives time to reach each one; watch the planner's
+# condition, error, and speed values. This stresses singularity handling but
+# does not guarantee an exact singular configuration.
+SINGULARITY_EDGE_CASE = (
+    (2.0, 'hi_hat_head'),
+    (5.0, 'crash_head'),
+    (8.0, 'ride_head'),
+    (11.0, 'floor_tom_head'),
+)
+# Notes are (elapsed seconds, drum). Equal timestamps play together.
+BEAT_LINE = SINGULARITY_EDGE_CASE  # switch this to test different edge cases
 
 class TrajectoryNode(Node):
     def __init__(self, planner):
