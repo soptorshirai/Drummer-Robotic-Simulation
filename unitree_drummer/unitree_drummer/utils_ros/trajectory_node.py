@@ -15,6 +15,7 @@ from .TrajectoryUtils import goto
 from ..kinematics import DrummerKinematics
 from ..sequencing.drum_targets_sequencing import DRUM_TARGETS
 from ..sequencing.assign_arms_sequencing import assign_arms_sequencing
+from ..sequencing.songs_sequencing import runaway_baby_beat_line
 from ..primary_task.approach_trajectory_primarytask import approach_trajectory_primarytask
 from ..primary_task.approach_trajectory_primarytask import approach_duration
 
@@ -66,8 +67,11 @@ SINGULARITY_EDGE_CASE = (
     (8.0, 'ride_head'),
     (11.0, 'floor_tom_head'),
 )
+# Runaway Baby (Bruno Mars) at 164 BPM: ride on every quarter, snare on 2 and 4.
+RUNAWAY_BABY = runaway_baby_beat_line()
+
 # Notes are (elapsed seconds, drum). Equal timestamps play together.
-BEAT_LINE = SINGULARITY_EDGE_CASE  # switch this to test different edge cases
+BEAT_LINE = RUNAWAY_BABY  # switch this to test different edge cases (e.g. SINGULARITY_EDGE_CASE)
 
 class TrajectoryNode(Node):
     def __init__(self, planner):
