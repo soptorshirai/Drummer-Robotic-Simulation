@@ -50,9 +50,12 @@ Keep this terminal focused and press keys. Press `q` to quit.
 | `y` | Tom 2 (right rack) | `right_rack_tom_head` |
 | `f` | Floor tom | `floor_tom_head` |
 | `r` | Ride | `ride_head` |
+| `b` | Ba dum tss: snare, snare, crash | |
 | `q` or `Esc` | Quit the UI | |
 
 Upper and lower case both work. Other keys are ignored.
+
+`b` plays the "ba dum tss" joke sting, counted "1-and-2": snare, snare, crash as eighth, eighth, quarter. The UI sends one `ba_dum_tss` command on `/drum_key`. The drummer schedules all three hits at once, 0.5 s apart (one eighth note at 60 BPM, `BA_DUM_TSS_PATTERN` in `songs_sequencing.py`), so the rhythm is exact. 60 BPM is the fastest tempo at which the crash can still be reached. To play it as a song instead, set `BEAT_LINE = BA_DUM_TSS` in `trajectory_node.py`.
 
 ## What the screen shows
 
@@ -102,7 +105,35 @@ How long a hit takes to land depends on how far the stick has to travel:
 
 - **One hit at a time.** Hits play one after another. Each takes at least 0.35 s (downstroke plus recovery), so the fastest rate is just under 3 hits per second. Pressing two keys together plays them in sequence, not as a chord.
 - **Short queue.** A hit that would land more than 1.5 s after its key press is dropped, and the robot replies `busy: ... dropped (too many hits queued)`. That keeps the robot from lagging further and further behind when you type quickly.
-- **What counts as a hit.** A stroke counts when the stick tip gets within 2 cm of the drum head's contact point at the beat time. A stroke that misses makes no sound and logs a warning.
+- **What counts as a hit.** A stroke counts when the stick tip gets within 2 cm of the drum head's contact point at the beat time. A stroke that misses makes no sound and logs a warning (and flashes the robot red, if the flash is on).
+
+## Red flash: notes the robot can't reach
+
+With the flash turned on (see below), when the robot gives up on a note it flashes red in RViz for 0.4 s, with a red dot on the drum it couldn't reach. This happens when:
+
+- the planner skips a song note because no arm can reach that drum in time (the flash comes at the note's beat time, and the log says `could not reach <drum> at <time>s`),
+- a key press is dropped (`busy: ...`),
+- a stroke misses its drum by more than 2 cm.
+
+The flash is a red copy of the robot's meshes published as markers on `/drum_fail` (the **Fail Flash** display in `rviz/viewurdfplus.rviz`). If you use another RViz config, add a MarkerArray display on `/drum_fail`.
+
+The flash is off by default. Turn it on at launch:
+
+```bash
+ros2 launch unitree_drummer drummer.launch.py flash:=true
+```
+
+or switch it on and off while the robot is playing:
+
+```bash
+ros2 param set /drummer flash true
+```
+
+```bash
+ros2 param set /drummer flash false
+```
+
+The skipped notes and misses are still logged when the flash is off. You can also hide it in RViz by unticking the **Fail Flash** display.
 
 ## Sound
 
@@ -121,8 +152,9 @@ ros2 launch unitree_drummer drummer.launch.py keyboard:=true sound:=false
 
 | Topic | Type | Direction | Contents |
 |---|---|---|---|
-| `/drum_key` | `std_msgs/String` | UI → drummer | Drum frame name, e.g. `snare_head` |
+| `/drum_key` | `std_msgs/String` | UI → drummer | Drum frame name, e.g. `snare_head`, or `ba_dum_tss` |
 | `/drum_hit` | `std_msgs/String` | drummer → drum_sounds | Drum frame name, published at the moment a stick reaches that drum |
+| `/drum_fail` | `visualization_msgs/MarkerArray` | drummer → RViz | Red robot + drum markers (0.4 s lifetime) when a note is skipped, dropped or missed |
 | `/drum_key_status` | `std_msgs/String` | drummer → UI | `snare_head -> left arm in 0.25s`, `busy: ...`, `not ready: ...`, or `unknown drum ...` |
 
 Hits can be sent without the UI too, for example from a script or another terminal:
@@ -139,7 +171,8 @@ ros2 topic pub --once /drum_key std_msgs/msg/String "{data: crash_head}"
 | `unitree_drummer/sequencing/live_hits_sequencing.py` | Arm choice and hit timing for live hits. Settings at the top: `APPROACH_SPEED`, `MIN_APPROACH_S`, `MAX_QUEUE_S`. |
 | `unitree_drummer/utils_ros/trajectory_node.py` | The `keyboard` parameter, the `/drum_key` subscriber (`on_drum_key`), and the per-hit approach start in `scheduled_targets`. |
 | `unitree_drummer/utils_ros/drum_sounds_node.py` | Drum sound synthesis (`synthesize`) and the node that plays a sound on each `/drum_hit`. |
-| `launch/drummer.launch.py` | The `keyboard:=true\|false` (default `false`) and `sound:=true\|false` (default `true`) launch arguments. |
+| `unitree_drummer/utils_ros/fail_flash.py` | Builds the red flash markers from the robot description (`robot_flash_markers`, `fail_flash`). |
+| `launch/drummer.launch.py` | The `flash:=true\|false` (default `false`), `keyboard:=true\|false` (default `false`) and `sound:=true\|false` (default `true`) launch arguments. |
 
 With `keyboard:=false`, the default, nothing changes: the node plays `BEAT_LINE` as before.
 

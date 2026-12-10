@@ -80,6 +80,7 @@ def simulation_nodes(context):
             parameters=[{
                 'robot_description': g1_description,
                 'keyboard': ParameterValue(LaunchConfiguration('keyboard'), value_type=bool),
+                'flash': ParameterValue(LaunchConfiguration('flash'), value_type=bool),
             }],
         ),
         Node(
@@ -107,6 +108,10 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument(
             'sound', default_value='true', description='Play a drum sound on every hit',
+        ),
+        DeclareLaunchArgument(
+            'flash', default_value='false',
+            description='Flash the robot red in RViz when it cannot reach a note',
         ),
         DeclareLaunchArgument(
             'keyboard', default_value='false',
