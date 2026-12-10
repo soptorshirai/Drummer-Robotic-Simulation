@@ -79,7 +79,12 @@ def simulation_nodes(context):
             package='unitree_drummer', executable='drummer', output='screen',
             parameters=[{
                 'robot_description': g1_description,
+                'keyboard': ParameterValue(LaunchConfiguration('keyboard'), value_type=bool),
             }],
+        ),
+        Node(
+            package='unitree_drummer', executable='drum_sounds', output='screen',
+            condition=IfCondition(LaunchConfiguration('sound')),
         ),
         Node(
             package='rviz2', executable='rviz2',
@@ -100,6 +105,13 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument('kit_z', default_value='-0.65'),
         DeclareLaunchArgument('rviz', default_value='true'),
+        DeclareLaunchArgument(
+            'sound', default_value='true', description='Play a drum sound on every hit',
+        ),
+        DeclareLaunchArgument(
+            'keyboard', default_value='false',
+            description='Play drums live from the drum_keys UI instead of BEAT_LINE',
+        ),
         DeclareLaunchArgument(
             'rviz_config', default_value=str(Path.cwd() / 'rviz' / 'viewurdfplus.rviz'),
         ),

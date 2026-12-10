@@ -19,6 +19,10 @@ setup(
         (f'share/{PACKAGE}/config', ['config/test_groove.json']),
     ],
     entry_points={
-        'console_scripts': ['drummer = unitree_drummer.utils_ros.trajectory_node:main'],
+        'console_scripts': [
+            'drummer = unitree_drummer.utils_ros.trajectory_node:main',
+            'drum_keys = unitree_drummer.utils_ros.drum_keys_node:main',
+            'drum_sounds = unitree_drummer.utils_ros.drum_sounds_node:main',
+        ],
     },
 )

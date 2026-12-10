@@ -17,6 +17,8 @@ The launch file opens RViz with the project's [viewurdfplus.rviz](../rviz/viewur
 
 From another directory, pass absolute paths with `kit_urdf:=/path/to/drum_kit/drum_kit.urdf` and `rviz_config:=/path/to/rviz/viewurdfplus.rviz`. Use `kit_z:=...` to change the kit's vertical offset relative to the pelvis and `rviz:=false` to run without the GUI. Pass a custom chart with `chart:=/path/to/song.json`. The example chart is [test_groove.json](config/test_groove.json).
 
+To play the drums live from your keyboard, launch with `keyboard:=true` and run `ros2 run unitree_drummer drum_keys` in a second terminal. See [KEYBOARD_UI.md](KEYBOARD_UI.md). Every hit also plays a drum sound (turn it off with `sound:=false`).
+
 The default kit uses an STL converted from the downloaded OBJ in [drum_kit](../drum_kit) so RViz can display the detailed geometry. The URDF supplies a single display color. The original OBJ, MTL, and textures are kept together for use in other viewers. The drumhead frames are initial estimates from the mesh and can be adjusted in [drum_kit.urdf](../drum_kit/drum_kit.urdf) after checking them in RViz.
 
 ## Where to code

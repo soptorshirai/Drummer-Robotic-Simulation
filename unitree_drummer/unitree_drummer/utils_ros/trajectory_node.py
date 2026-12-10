@@ -10,18 +10,21 @@ import rclpy
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
+from std_msgs.msg import String
 
 from .TrajectoryUtils import goto
 from ..kinematics import DrummerKinematics
 from ..sequencing.drum_targets_sequencing import DRUM_TARGETS
 from ..sequencing.assign_arms_sequencing import assign_arms_sequencing
 from ..sequencing.songs_sequencing import runaway_baby_beat_line
+from ..sequencing.live_hits_sequencing import schedule_live_hit
 from ..primary_task.approach_trajectory_primarytask import approach_trajectory_primarytask
 from ..primary_task.approach_trajectory_primarytask import approach_duration
 
 
 DOWNSTROKE_S = 0.15
 RECOVERY_S = 0.20
+HIT_TOLERANCE = 0.02  # m: a stroke only counts (and makes a sound) if the tip gets this close
 
 # Edge case: two drum positionsthat are unreachable by both arms, but are included to test the planner's handling of infeasible notes.
 UNREACHABLE_EDGE_CASE = (
@@ -125,9 +128,22 @@ class TrajectoryNode(Node):
         self.start_time = None
         self.approach_starts = {}  # (beat time, arm) -> starting tip position
         self.beat_line = ()
-        self.get_logger().info(f'Planning arms for {len(BEAT_LINE)} beats...')
+
+        # Keyboard mode: ignore BEAT_LINE and play hits sent by the drum_keys UI.
+        self.keyboard = self.declare_parameter('keyboard', False).value
+        self.window_starts = {}  # beat time -> approach start, for live hits
+
+        # Hit events (drum name on /drum_hit) for the drum_sounds node
+        self.pubhit = self.create_publisher(String, 'drum_hit', 10)
+        self.last_elapsed = -1.0
+        if self.keyboard:
+            self.create_subscription(String, 'drum_key', self.on_drum_key, 10)
+            self.pubstatus = self.create_publisher(String, 'drum_key_status', 10)
+
+        beats = () if self.keyboard else BEAT_LINE
+        self.get_logger().info(f'Planning arms for {len(beats)} beats...')
         self.plan = planner.submit(
-            assign_arms_sequencing, self.kinematics, BEAT_LINE, start,
+            assign_arms_sequencing, self.kinematics, beats, start,
             DOWNSTROKE_S, RECOVERY_S, self.dt,
         )
         self.timer = self.create_timer(self.dt, self.update)
@@ -174,6 +190,8 @@ class TrajectoryNode(Node):
         for beat_time, group in groupby(self.beat_line, key=lambda beat: beat[0]):
             downstroke_start = beat_time - DOWNSTROKE_S
             recovery_end = beat_time + RECOVERY_S
+            # Live hits start their approach at the key press, not at the previous hit.
+            window_start = max(window_start, self.window_starts.get(beat_time, window_start))
             targets = {}
             avoid = {}                                                 # NEW
             for _, drum, arm in group:
@@ -212,9 +230,12 @@ class TrajectoryNode(Node):
             self.plan = None
             for entry in plan_log:
                 self.get_logger().info(format_plan_entry(entry))
-            self.get_logger().info(
-                f'Playing {len(self.beat_line)} of {len(BEAT_LINE)} beats.'
-            )
+            if self.keyboard:
+                self.get_logger().info('Keyboard mode: waiting for keys from drum_keys.')
+            else:
+                self.get_logger().info(
+                    f'Playing {len(self.beat_line)} of {len(BEAT_LINE)} beats.'
+                )
 
         now = self.get_clock().now()
         if self.plan is None and self.start_time is None and self.pubjoint.get_subscription_count():
@@ -228,12 +249,56 @@ class TrajectoryNode(Node):
             command = self.kinematics.move_tips(targets, previous, self.dt, avoid=avoid)
             for i in self.active_indices:
                 self.qc[i] = command[self.jointnames[i]]
+            self.publish_hits(self.last_elapsed, elapsed, command)
+            self.last_elapsed = elapsed
 
         message = JointState()
         message.header.stamp = now.to_msg()
         message.name = self.jointnames
         message.position = self.qc.tolist()
         self.pubjoint.publish(message)
+
+    def publish_hits(self, start, end, command):
+        """Publish /drum_hit for every beat in (start, end] whose stick tip reached its drum."""
+        for beat_time, drum, arm in self.beat_line:
+            if not start < beat_time <= end:
+                continue
+            contact = np.asarray(DRUM_TARGETS[drum].contact, dtype=float)
+            miss = np.linalg.norm(self.kinematics.tip_position(command, arm) - contact)
+            if miss <= HIT_TOLERANCE:
+                self.pubhit.publish(String(data=drum))
+            else:
+                self.get_logger().warn(
+                    f'{arm} stick missed {drum} by {1000 * miss:.0f} mm at {beat_time:.2f}s'
+                )
+
+    def on_drum_key(self, message):
+        """Keyboard mode: schedule one live hit on the requested drum."""
+        drum = message.data
+        if drum not in DRUM_TARGETS:
+            return self.send_status(f'unknown drum {drum!r}')
+        if self.start_time is None:
+            return self.send_status('not ready: waiting for planning and RViz')
+
+        now = (self.get_clock().now() - self.start_time).nanoseconds / 1e9
+        previous = {self.jointnames[i]: float(self.qc[i]) for i in self.active_indices}
+        last_recovery_end = self.beat_line[-1][0] + RECOVERY_S if self.beat_line else 0.0
+        # An arm with a hit still queued will be at that drum when this approach starts.
+        planned_tips = {arm: DRUM_TARGETS[d].hover
+                        for t, d, arm in self.beat_line if t + RECOVERY_S > now}
+        hit = schedule_live_hit(self.kinematics, drum, previous, now,
+                                last_recovery_end, DOWNSTROKE_S, planned_tips)
+        if hit is None:
+            return self.send_status(f'busy: {drum} dropped (too many hits queued)')
+
+        beat_time, arm, window_start = hit
+        self.window_starts[beat_time] = window_start
+        self.beat_line = self.beat_line + ((beat_time, drum, arm),)
+        self.send_status(f'{drum} -> {arm} arm in {beat_time - now:.2f}s')
+
+    def send_status(self, text):
+        self.get_logger().info(text)
+        self.pubstatus.publish(String(data=text))
 
 
 def format_plan_entry(entry):
