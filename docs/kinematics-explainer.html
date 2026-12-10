@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drummer kinematics explained</title>
+<meta name="claude:search" content="An illustrated study guide to the kinematics of a seated humanoid robot that plays drums: its joint chains, forward kinematics, Jacobian, velocity-based inverse kinematics with a damped pseudoinverse, null-space secondary tasks, and cubic stroke trajectories. Readers scroll through diagrams and formulas tied to the project's Python files. It looks like a technical lecture handout with schematic diagrams in black, white and mint.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clear, exact lecture handout for a student who wrote the code.
+   IDEA: an engineering datasheet for the robot: schematic first, equations beside the parts.
+   PICTURE: the seated robot as a joint schematic, then the Jacobian block matrix and the IK loop.
+   COLOUR and TYPE: black and white plus a mint field; left arm blue, right arm pink; Space Grotesk + Inter.
+   LAYOUT: mint hero with the schematic, sticky section links, numbered-by-heading sections of text + figure. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0b);--ink:light-dark(#0b0b0b,#f1f1f1);--mute:light-dark(#555,#a8a8a8);
+--mint:light-dark(#b8f5d0,#0b0b0b);--mintink:light-dark(#0b0b0b,#b8f5d0);--line:light-dark(#dcdcdc,#2c2c2c);--soft:light-dark(#f3f6f4,#151a17);
+--L:light-dark(#1f5fd6,#7aa7ff);--R:light-dark(#c2255c,#ff7aa8);--W:light-dark(#0b0b0b,#b8f5d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:700}
+h2{font-size:clamp(26px,3vw,34px);font-weight:700;margin-top:.2em}
+h3{font-size:19px;font-weight:500;margin-top:1.4em}
+p{max-width:70ch}
+.hero{background:var(--mint);color:var(--mintink)}
+.hero .lede{font-size:17px;max-width:62ch}
+.facts{display:flex;flex-wrap:wrap;gap:12px 36px;margin:20px 0 8px;padding:0;list-style:none}
+.facts b{display:block;font:700 clamp(28px,4vw,40px)/1 "Space Grotesk",sans-serif}
+.facts span{font-size:14px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font:12.5px Inter,sans-serif;fill:currentColor}
+svg .big{font:600 14px Inter,sans-serif}
+.hero svg{max-width:900px;margin:10px auto 0}
+.body{fill:none;stroke:currentColor;stroke-width:2}
+.ln{stroke:currentColor;stroke-width:1.6;fill:none}
+.dash{stroke-dasharray:5 4}
+.thin{stroke:currentColor;stroke-width:1;fill:none;opacity:.5}
+.Ls{stroke:var(--L)}.Rs{stroke:var(--R)}.Ws{stroke:var(--W)}
+.Lf{fill:var(--L)}.Rf{fill:var(--R)}.Wf{fill:var(--W)}
+.Lt{fill:var(--L)!important}.Rt{fill:var(--R)!important}
+.arm{stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.stick{stroke-width:3;stroke-linecap:round;stroke:currentColor;opacity:.75}
+.jt{stroke:var(--bg);stroke-width:2}
+.box{fill:var(--bg);stroke:currentColor;stroke-width:1.4}
+.shade{fill:currentColor;opacity:.07}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:8px;font-size:15px;min-height:44px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--soft);outline:2px solid var(--L)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+figure{margin:12px 0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:70ch}
+.eq{font:500 17px/1.5 "Space Grotesk",sans-serif;background:var(--soft);border-left:0;border-radius:10px;padding:12px 16px;margin:12px 0;overflow-x:auto;white-space:nowrap}
+code{font:14px ui-monospace,Menlo,monospace;background:var(--soft);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.note{border:1px solid var(--line);border-radius:10px;padding:12px 16px;max-width:70ch;font-size:15px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:72px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band hero"><div class="wrap">
+<h1>Two stick tips, 17 joints, one velocity solve every 10 ms</h1>
+<p class="lede">The G1 sits with its legs locked. Each arm is a 10-joint chain from the pelvis to a stick tip, and the first three joints, the waist, belong to both chains. Every 10 ms the code asks one question: what joint velocities move the stick tips along their planned paths? The joints left over are used to keep a natural posture and to stay clear of the body and the drums.</p>
+<ul class="facts">
+<li><b>17</b><span>active joints: 3 waist + 7 per arm</span></li>
+<li><b>3 or 6</b><span>task rows: position of one or both tips</span></li>
+<li><b>14 or 11</b><span>spare (null-space) directions left over</span></li>
+<li><b>100 Hz</b><span>update rate, dt = 0.01 s</span></li>
+</ul>
+<figure>
+<svg viewBox="0 0 760 420" role="img" aria-label="Front view schematic of the seated robot: pelvis base frame, three shared waist joints, and two seven-joint arms ending in drumsticks over drum heads.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<!-- body -->
+<circle class="body" cx="380" cy="112" r="24"/>
+<rect class="body" x="338" y="140" width="84" height="134" rx="14"/>
+<line class="ln" x1="380" y1="274" x2="380" y2="340"/>
+<rect class="body" x="335" y="340" width="90" height="34" rx="8"/>
+<text x="380" y="396" text-anchor="middle">pelvis = base frame B (legs held at the seated pose)</text>
+<!-- waist -->
+<g class="Wf jt"><circle cx="380" cy="322" r="7"/><circle cx="380" cy="304" r="7"/><circle cx="380" cy="286" r="7"/></g>
+<text x="394" y="326">yaw · z</text><text x="394" y="308">roll · x</text><text x="394" y="290">pitch · y</text>
+<text x="364" y="308" text-anchor="end" class="big">waist (shared)</text>
+<!-- right arm: viewer's left -->
+<polyline class="arm Rs" points="338,152 328,156 312,166 296,186 270,234 226,236 198,236 186,236"/>
+<line class="stick" x1="186" y1="236" x2="92" y2="296"/>
+<g class="Rf jt"><circle cx="328" cy="156" r="6.5"/><circle cx="312" cy="166" r="6.5"/><circle cx="296" cy="186" r="6.5"/><circle cx="270" cy="234" r="6.5"/><circle cx="226" cy="236" r="6.5"/><circle cx="212" cy="236" r="6.5"/><circle cx="198" cy="236" r="6.5"/></g>
+<ellipse class="thin" cx="92" cy="308" rx="40" ry="9"/>
+<circle cx="92" cy="296" r="5" class="Rf"/>
+<text x="300" y="138" text-anchor="end">shoulder pitch · roll · yaw</text>
+<text x="270" y="262" text-anchor="middle">elbow</text>
+<text x="212" y="222" text-anchor="middle">wrist roll · pitch · yaw</text>
+<text x="118" y="256" text-anchor="middle">stick 0.25 m</text>
+<text x="92" y="336" text-anchor="middle">right tip p_R</text>
+<text x="150" y="180" text-anchor="middle" class="big Rt">right arm · 7</text>
+<!-- left arm: viewer's right (mirror) -->
+<polyline class="arm Ls" points="422,152 432,156 448,166 464,186 490,234 534,236 562,236 574,236"/>
+<line class="stick" x1="574" y1="236" x2="668" y2="296"/>
+<g class="Lf jt"><circle cx="432" cy="156" r="6.5"/><circle cx="448" cy="166" r="6.5"/><circle cx="464" cy="186" r="6.5"/><circle cx="490" cy="234" r="6.5"/><circle cx="534" cy="236" r="6.5"/><circle cx="548" cy="236" r="6.5"/><circle cx="562" cy="236" r="6.5"/></g>
+<ellipse class="thin" cx="668" cy="308" rx="40" ry="9"/>
+<circle cx="668" cy="296" r="5" class="Lf"/>
+<text x="460" y="138">shoulder pitch · roll · yaw</text>
+<text x="490" y="262" text-anchor="middle">elbow</text>
+<text x="548" y="222" text-anchor="middle">wrist roll · pitch · yaw</text>
+<text x="668" y="336" text-anchor="middle">left tip p_L</text>
+<text x="610" y="180" text-anchor="middle" class="big Lt">left arm · 7</text>
+<text x="92" y="356" text-anchor="middle">drum head</text>
+</svg>
+<figcaption>Front view, schematic, so the robot's right arm is on your left. Each dot is one revolute joint. The palm, stick mount and stick are fixed links, so the tip moves only through the 10 joints between it and the pelvis.</figcaption>
+</figure>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#chain">Chains</a><a href="#fk">Forward kinematics</a><a href="#jac">Jacobian</a><a href="#ik">Inverse kinematics</a><a href="#null">Null space</a><a href="#traj">Trajectories</a><a href="#arms">Arm choice</a><a href="#notes">Notes map</a>
+</nav>
+
+<section id="chain" class="band"><div class="wrap">
+<h2>Two chains that share their first three joints</h2>
+<p><code>DrummerKinematics</code> builds two <code>KinematicChain</code> objects, <code>pelvis → left_drumstick_tip</code> and <code>pelvis → right_drumstick_tip</code>. The URDF is a tree, so the parser walks from the tip back to the pelvis (every link has exactly one parent) and finds these steps:</p>
+<table class="stack">
+<thead><tr><th>Joint</th><th>Axis (local)</th><th>Range (rad)</th><th>Speed limit (rad/s)</th><th>In chain</th></tr></thead>
+<tbody>
+<tr><td>waist_yaw</td><td>z</td><td class="n">−2.62 … 2.62</td><td class="n">32</td><td><span class="tag Wf" style="background:var(--W)"></span>both</td></tr>
+<tr><td>waist_roll</td><td>x</td><td class="n">−0.52 … 0.52</td><td class="n">30</td><td><span class="tag" style="background:var(--W)"></span>both</td></tr>
+<tr><td>waist_pitch</td><td>y</td><td class="n">−0.52 … 0.52</td><td class="n">30</td><td><span class="tag" style="background:var(--W)"></span>both</td></tr>
+<tr><td>shoulder_pitch</td><td>y (frame tilted 16° in roll)</td><td class="n">−3.09 … 2.67</td><td class="n">37</td><td>own arm</td></tr>
+<tr><td>shoulder_roll</td><td>x</td><td class="n">L −1.59 … 2.25<br>R −2.25 … 1.59</td><td class="n">37</td><td>own arm</td></tr>
+<tr><td>shoulder_yaw</td><td>z</td><td class="n">−2.62 … 2.62</td><td class="n">37</td><td>own arm</td></tr>
+<tr><td>elbow</td><td>y</td><td class="n">−1.05 … 2.09</td><td class="n">37</td><td>own arm</td></tr>
+<tr><td>wrist_roll</td><td>x</td><td class="n">−1.97 … 1.97</td><td class="n">37</td><td>own arm</td></tr>
+<tr><td>wrist_pitch</td><td>y</td><td class="n">−1.61 … 1.61</td><td class="n">22</td><td>own arm</td></tr>
+<tr><td>wrist_yaw</td><td>z</td><td class="n">−1.61 … 1.61</td><td class="n">22</td><td>own arm</td></tr>
+<tr><td>palm → stick mount → tip</td><td>fixed</td><td class="n">+0.0415, +0.075, +0.25 m along x</td><td></td><td>own arm</td></tr>
+</tbody></table>
+<p>The node takes every joint whose name starts with <code>waist_</code> or contains <code>_shoulder_</code>, <code>_elbow_</code> or <code>_wrist_</code>: 17 in all. The hips and knees stay at −1.57 and +1.57 rad (seated) and are never solved. The tip frame's +x axis runs from the grip toward the striking end of the stick.</p>
+</div></section>
+
+<section id="fk" class="band"><div class="wrap two">
+<div>
+<h2>Forward kinematics: multiply the transforms up the chain</h2>
+<p>Every URDF step is a fixed shift <code>Tshift</code> (the joint's <code>&lt;origin&gt;</code>), followed by a rotation about the joint axis if the joint moves. <code>KinematicChain.fkin(q)</code> starts at the identity and multiplies step by step:</p>
+<div class="eq">T ← T · T<sub>shift,k</sub> · Rot(n<sub>k</sub>, q<sub>k</sub>)</div>
+<p>At the end, T is the tip pose in the pelvis frame, T<sub>B,tip</sub> = (R<sub>tip</sub>, p<sub>tip</sub>). For a fixed step the rotation is skipped.</p>
+<p>While walking, the code also records the world position p<sub>i</sub> and world axis n<sub>i</sub> = R · n<sub>local</sub> of every moving joint. Those are all it needs to build the Jacobian in the next step.</p>
+<p>In full, for the right arm:</p>
+<div class="eq">T<sub>B,tip</sub>(q) = T<sub>waist</sub>(q<sub>1..3</sub>) · T<sub>arm</sub>(q<sub>R1..R7</sub>) · T<sub>hand→tip</sub></div>
+<p>The last factor is constant: palm offset, stick mount and 0.25 m of stick. Because the stick is in the chain, the IK controls the tip directly, not the hand.</p>
+</div>
+<figure>
+<svg viewBox="0 0 380 250" role="img" aria-label="One URDF step: frame k minus 1, a fixed shift to the joint, then a rotation by q k about axis n k.">
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<g class="ln"><line x1="50" y1="190" x2="110" y2="190" marker-end="url(#ah2)"/><line x1="50" y1="190" x2="50" y2="130" marker-end="url(#ah2)"/></g>
+<text x="40" y="212">frame k−1</text>
+<line class="ln dash" x1="50" y1="190" x2="230" y2="110" marker-end="url(#ah2)"/>
+<text x="120" y="136" text-anchor="middle">T_shift (fixed)</text>
+<g class="ln Ls"><line x1="236" y1="106" x2="296" y2="80" marker-end="url(#ah2)"/><line x1="236" y1="106" x2="262" y2="52" marker-end="url(#ah2)"/></g>
+<circle cx="236" cy="106" r="7" class="Lf jt"/>
+<path class="ln" d="M266,128 A34,34 0 0,1 214,138" marker-end="url(#ah2)"/>
+<text x="246" y="164" text-anchor="middle">Rot(n_k, q_k)</text>
+<text x="300" y="70">frame k</text>
+<text x="190" y="236" text-anchor="middle">repeat for every step, base to tip</text>
+</svg>
+<figcaption>One step of <code>fkin</code>. The shift comes from the URDF; only the rotation depends on q.</figcaption>
+</figure>
+</div></section>
+
+<section id="jac" class="band"><div class="wrap">
+<h2>The Jacobian: how each joint pushes the tip</h2>
+<div class="two">
+<div>
+<p>For a revolute joint i, spinning at q̇<sub>i</sub> moves the tip as if it were a point on a rigid body rotating about that axis. The tip's velocity is the axis crossed with the lever arm:</p>
+<div class="eq">J<sub>v,i</sub> = n<sub>i</sub> × (p<sub>tip</sub> − p<sub>i</sub>),&nbsp;&nbsp; J<sub>ω,i</sub> = n<sub>i</sub></div>
+<p>The drummer only controls tip <em>position</em>, so the solver uses J<sub>v</sub>: 3 rows per tip. It leaves the stick's orientation free, which is why there are so many spare joints.</p>
+<p>A joint whose axis points straight at the tip, or one that sits right on the tip, contributes nothing (lever arm parallel to the axis, or zero). When the arm is fully stretched, several columns line up and the arm loses a direction it can move in. That is a singularity, the 3-D version of a straight 2-link arm.</p>
+</div>
+<figure>
+<svg viewBox="0 0 380 230" role="img" aria-label="A joint with axis out of the page, lever arm r to the tip, and the resulting tip velocity perpendicular to r.">
+<defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<circle cx="90" cy="170" r="12" class="box"/><circle cx="90" cy="170" r="3" fill="currentColor"/>
+<text x="90" y="206" text-anchor="middle">joint i, axis n_i out of page</text>
+<path class="ln" d="M124,170 A34,34 0 0,0 90,136" marker-end="url(#ah3)"/>
+<text x="130" y="140">q̇_i</text>
+<line class="ln dash" x1="100" y1="165" x2="286" y2="72"/>
+<text x="210" y="136" text-anchor="middle">r = p_tip − p_i</text>
+<circle cx="290" cy="70" r="6" class="Rf"/>
+<text x="300" y="92">tip</text>
+<line class="ln Rs" x1="290" y1="70" x2="263" y2="16" stroke-width="2.4" marker-end="url(#ah3)"/>
+<text x="248" y="14" text-anchor="end">J_v,i q̇_i = (n_i × r) q̇_i</text>
+</svg>
+<figcaption>One Jacobian column: the tip moves perpendicular to the lever arm, at speed |r| q̇<sub>i</sub>.</figcaption>
+</figure>
+</div>
+
+<h3>Two chains, one 17-column matrix</h3>
+<p>Both chains are built with the same <code>joint_indices</code> map, so each chain returns a 3 × 17 Jacobian. Columns for joints that are not on that chain stay zero. <code>move_tips</code> stacks the rows of whichever arms have a target with <code>np.vstack</code>:</p>
+<figure>
+<svg id="jblock" viewBox="0 0 720 230" role="img" aria-label="The stacked 6 by 17 Jacobian. Left-tip rows are nonzero in the waist and left-arm columns; right-tip rows are nonzero in the waist and right-arm columns; the off-diagonal arm blocks are zero."></svg>
+<figcaption>The waist columns are the only ones filled in both row blocks. That is the coupling: when the waist turns to help the left arm reach, the right tip moves too, and the solver has to correct for it in the same solve.</figcaption>
+</figure>
+</div></section>
+
+<section id="ik" class="band"><div class="wrap">
+<h2>Inverse kinematics: a velocity loop, not a one-shot solve</h2>
+<div class="two">
+<div>
+<p>The code never solves "which q puts the tip at p<sub>d</sub>?" directly. Every 10 ms it asks for joint <em>velocities</em> that move the tip along its reference, then integrates. Each tick:</p>
+<p><b>1. Reference velocity with feedback.</b> Feed-forward the planned velocity and add a correction for the current error:</p>
+<div class="eq">v<sub>r</sub> = v<sub>d</sub> + λ (p<sub>d</sub> − p),&nbsp;&nbsp; λ = 20 s⁻¹</div>
+<p>With no feed-forward, the error decays like e<sup>−λt</sup>: a 50 ms time constant. Because λ·dt = 0.2 is well below 1, the discrete Euler update stays stable. The norm of v<sub>r</sub> is capped at 10 m/s.</p>
+<p><b>2. Damped pseudoinverse.</b> J is wide (3 or 6 rows × 17 columns), so it has no ordinary inverse. The code uses the damped least-squares inverse:</p>
+<div class="eq">J⁺ = Jᵀ (J Jᵀ + γ² I)⁻¹,&nbsp;&nbsp; γ = 0.05,&nbsp;&nbsp; q̇₁ = J⁺ v<sub>r</sub></div>
+<p>With γ = 0 this is the minimum-norm pseudoinverse: of all q̇ that produce v<sub>r</sub>, it picks the smallest. The γ² term stops it from blowing up near a singularity (right figure).</p>
+<p><b>3. Add the null-space motion, integrate, clip.</b></p>
+<div class="eq">q̇ = q̇₁ + (I − J⁺J) q̇₂,&nbsp;&nbsp; q ← clip(q + q̇ dt, q<sub>min</sub>, q<sub>max</sub>)</div>
+</div>
+<figure>
+<svg id="damp" viewBox="0 0 380 250" role="img" aria-label="Gain versus singular value: the plain pseudoinverse gain 1 over sigma grows without bound as sigma goes to zero, while the damped gain peaks at 10 when sigma equals gamma and falls back to zero."></svg>
+<figcaption>In each direction J can move the tip, the gain from tip velocity to joint velocity is 1/σ, where σ is that direction's singular value. Damping caps the gain at 1/(2γ) = 10, so a near-singular arm slows down instead of spinning its joints wildly. The price is a small tracking error in that direction, which the λ feedback then works on.</figcaption>
+</figure>
+</div>
+<figure>
+<svg viewBox="0 0 760 250" role="img" aria-label="Block diagram of the IK loop: reference to feedback law, damped pseudoinverse, sum with null-space term, integrate and clip, forward kinematics fed back.">
+<defs><marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="10" y="58" width="130" height="44" rx="8"/><text x="75" y="77" text-anchor="middle">tip reference</text><text x="75" y="94" text-anchor="middle">p_d(t), v_d(t)</text>
+<rect class="box" x="170" y="58" width="170" height="44" rx="8"/><text x="255" y="77" text-anchor="middle">v_r = v_d + λ(p_d − p)</text><text x="255" y="94" text-anchor="middle">cap at 10 m/s</text>
+<rect class="box" x="370" y="58" width="160" height="44" rx="8"/><text x="450" y="77" text-anchor="middle">q̇₁ = J⁺ v_r</text><text x="450" y="94" text-anchor="middle">J⁺ = Jᵀ(JJᵀ + γ²I)⁻¹</text>
+<circle class="box" cx="575" cy="80" r="14"/><text x="575" y="85" text-anchor="middle" class="big">+</text>
+<rect class="box" x="612" y="58" width="138" height="44" rx="8"/><text x="681" y="77" text-anchor="middle">q ← q + q̇ dt</text><text x="681" y="94" text-anchor="middle">clip to limits</text>
+<rect class="box" x="370" y="128" width="160" height="44" rx="8"/><text x="450" y="147" text-anchor="middle">q̇₂: posture +</text><text x="450" y="164" text-anchor="middle">body/drum repulsion</text>
+<rect class="box" x="612" y="190" width="138" height="44" rx="8"/><text x="681" y="209" text-anchor="middle">forward kinematics</text><text x="681" y="226" text-anchor="middle">p(q), J(q)</text>
+<g class="ln" marker-end="url(#ah4)"><line x1="140" y1="80" x2="168" y2="80"/><line x1="340" y1="80" x2="368" y2="80"/><line x1="530" y1="80" x2="559" y2="80"/><line x1="589" y1="80" x2="610" y2="80"/><line x1="681" y1="102" x2="681" y2="188"/><polyline points="530,150 575,150 575,96"/><polyline points="612,212 255,212 255,104"/></g>
+<text x="582" y="166">N q̇₂</text><text x="690" y="150">q</text>
+<text x="430" y="206" text-anchor="middle">p, J fed back every 10 ms</text>
+</svg>
+<figcaption>One tick of <code>move_tips</code> in <code>kinematics.py</code>. The same function runs live in the node and offline inside the arm-choice simulation.</figcaption>
+</figure>
+</div></section>
+
+<section id="null" class="band"><div class="wrap">
+<h2>The null space: what the 11 to 14 spare directions do</h2>
+<div class="two">
+<div>
+<p>N = I − J⁺J projects any joint velocity onto the directions that (to first order) do not move the tracked tips. So q̇₂ can rearrange the elbows, wrists and waist without dragging the sticks off their paths. The code builds q̇₂ from three gradient-style terms:</p>
+<div class="eq">q̇₂ = c·τ<sub>self</sub> + c<sub>drum</sub>·τ<sub>drum</sub> + λ₂(q₀ − q)</div>
+<table class="stack"><thead><tr><th>Term</th><th>What it does</th><th>Gain</th></tr></thead><tbody>
+<tr><td>Comfortable pose</td><td>Pulls toward the seated start pose q₀. It is −∇ of ½‖q − q₀‖².</td><td class="n">λ₂ = 1</td></tr>
+<tr><td>Self-repulsion</td><td>Samples 3 points per arm link (shoulder → elbow → wrist → stick → tip). Arm–arm pairs closer than 0.16 m, and arm points within 3 cm of the torso box (after 4.5 cm arm radius), get pushed apart.</td><td class="n">c = 20</td></tr>
+<tr><td>Drum repulsion</td><td>During an approach, pushes points on the stick body away from drum discs other than the target, starting 4 cm out.</td><td class="n">c<sub>drum</sub> = 20</td></tr>
+</tbody></table>
+<p>Each push is a virtual force F at a point on the body, mapped to joints with the point's Jacobian transpose: τ = (J<sub>a</sub> − J<sub>b</sub>)ᵀF. For a point between two frames, the code interpolates the Jacobian linearly too: J ≈ (1−s)J<sub>a</sub> + sJ<sub>b</sub>.</p>
+<p>When only one arm has a target, the idle arm's 7 columns are all zero in J, so that arm lies entirely in the null space. Only these secondary terms move it.</p>
+</div>
+<figure>
+<svg viewBox="0 0 380 240" role="img" aria-label="Torso box and two arm links with sample points; push arrows separate the closest points and push an arm point away from the torso.">
+<defs><marker id="ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="currentColor"/></marker></defs>
+<rect class="body" x="30" y="40" width="80" height="160" rx="6"/><text x="70" y="222" text-anchor="middle">torso box</text>
+<polyline class="arm Rs" points="130,40 180,120 132,184" stroke-width="4"/>
+<polyline class="arm Ls" points="350,50 262,128 320,206" stroke-width="4"/>
+<g class="Rf"><circle cx="130" cy="40" r="4"/><circle cx="147" cy="67" r="4"/><circle cx="163" cy="93" r="4"/><circle cx="180" cy="120" r="4"/><circle cx="164" cy="141" r="4"/><circle cx="148" cy="163" r="4"/><circle cx="132" cy="184" r="4"/></g>
+<g class="Lf"><circle cx="350" cy="50" r="4"/><circle cx="321" cy="76" r="4"/><circle cx="291" cy="102" r="4"/><circle cx="262" cy="128" r="4"/><circle cx="281" cy="154" r="4"/><circle cx="301" cy="180" r="4"/><circle cx="320" cy="206" r="4"/></g>
+<line class="ln dash" x1="186" y1="121" x2="256" y2="127"/>
+<g class="ln" marker-end="url(#ah5)" stroke-width="2"><line x1="176" y1="120" x2="150" y2="118"/><line x1="268" y1="129" x2="296" y2="131"/><line x1="140" y1="184" x2="168" y2="184"/></g>
+<text x="221" y="114" text-anchor="middle">d &lt; D</text>
+<text x="221" y="152" text-anchor="middle">F = (D − d) û</text>
+<text x="174" y="188">pushed off torso</text>
+</svg>
+<figcaption>Sample points (dots) on each link. A point pair that gets too close receives equal and opposite pushes, mapped into joint space with τ = (J<sub>a</sub> − J<sub>b</sub>)ᵀF and projected through N.</figcaption>
+</figure>
+</div>
+<div class="note"><b>Two details worth knowing.</b> First, the tip itself is not repelled through the null space, since the tip is the tracked point. Instead, during the approach <code>tip_drum_push</code> adds k<sub>drum</sub> = 40 s⁻¹ × push to the tip's <em>reference</em> velocity. Its gain is larger than λ = 20, so the push can bend the path around a drum rim before the feedback pulls it back. Second, because J⁺ is damped, I − J⁺J is not an exact projector. Near a singularity a little of q̇₂ leaks into the tip motion, which the λ feedback then corrects.</div>
+</div></section>
+
+<section id="traj" class="band"><div class="wrap">
+<h2>Trajectories: each hit is a cubic down and a cubic back up</h2>
+<div>
+<div>
+<p>Every drum has a contact point and a hover point 5 cm above it, along the head's outward normal n. For each beat, <code>scheduled_targets</code> gives each playing arm a reference (p<sub>d</sub>, v<sub>d</sub>) in one of four phases:</p>
+<table class="stack"><thead><tr><th>Phase</th><th>From → to</th><th>Duration</th></tr></thead><tbody>
+<tr><td>Approach</td><td>current tip → hover (3-D)</td><td class="n">min(window, 1 s), then hold</td></tr>
+<tr><td>Downstroke</td><td>hover → contact</td><td class="n">0.15 s</td></tr>
+<tr><td>Recovery</td><td>contact → hover</td><td class="n">0.20 s</td></tr>
+<tr><td>Hold</td><td>stay at hover</td><td class="n">until next window</td></tr>
+</tbody></table>
+<p>Every segment uses <code>goto</code>, a cubic with zero velocity at both ends. With τ = t/T:</p>
+<div class="eq">p(t) = p₀ + (p<sub>f</sub> − p₀)(3τ² − 2τ³),&nbsp;&nbsp; v(t) = (p<sub>f</sub> − p₀)(6τ − 6τ²)/T</div>
+<p>Peak speed is 1.5 × distance / T, at mid-segment. The 5 cm downstroke in 0.15 s peaks at 0.5 m/s. A note counts as a hit, and triggers its sound, if the tip is within 20 mm of the contact point at the beat time.</p>
+</div>
+<figure>
+<svg viewBox="0 0 700 260" role="img" aria-label="Tip height above the drum head versus time around one hit: approach arrives at hover 0.15 seconds before the hit, cubic downstroke to contact at the hit time, cubic recovery to hover 0.2 seconds after.">
+<rect class="shade" x="308" y="30" width="93" height="180"/><rect class="shade" x="401" y="30" width="124" height="180" style="opacity:.04"/>
+<line class="ln" x1="60" y1="210" x2="680" y2="210"/>
+<line class="thin dash" x1="60" y1="68.3" x2="680" y2="68.3"/>
+<line class="thin dash" x1="401" y1="30" x2="401" y2="210"/>
+<path class="ln dash" d="M60,44 C142.7,44 225.3,68.3 308,68.3"/>
+<path class="ln Rs" stroke-width="3" d="M308,68.3 C339,68.3 370,210 401,210 C442.3,210 483.7,68.3 525,68.3 L680,68.3"/>
+<circle cx="401" cy="210" r="5" class="Rf"/>
+<text x="184" y="22" text-anchor="middle">approach (3-D, ≤ 1 s)</text>
+<text x="354" y="22" text-anchor="middle">down 0.15 s</text>
+<text x="463" y="22" text-anchor="middle">recovery 0.20 s</text>
+<text x="604" y="22" text-anchor="middle">hold</text>
+<text x="676" y="60" text-anchor="end">hover: 5 cm along n</text>
+<text x="676" y="230" text-anchor="end">drum head (contact)</text>
+<text x="308" y="246" text-anchor="middle">−0.15 s</text><text x="401" y="246" text-anchor="middle">t_hit</text><text x="525" y="246" text-anchor="middle">+0.20 s</text>
+</svg>
+<figcaption>Tip height along the head normal around one hit. The dashed approach is really a 3-D move from wherever the previous note left the tip, so only its arrival at hover is drawn to scale.</figcaption>
+</figure>
+</div>
+<p>Beats are played on one timeline, and each beat group needs 0.15 + 0.20 = 0.35 s for its stroke, so the node rejects charts whose groups are closer together than that. The approach window is whatever is left: from the previous group's recovery end to this group's downstroke start. At 164 BPM, quarter notes are 0.366 s apart, which leaves only about 16 ms to travel between drums. That is why consecutive hits on far-apart drums are the hardest notes in a song.</p>
+<div class="note">Because <code>goto</code> ends with zero velocity, the tip arrives at the head at rest rather than striking through it. <code>spline(t, T, p0, pf, v0, vf)</code> in <code>TrajectoryUtils.py</code> takes end velocities, so a nonzero inward v<sub>f</sub> at contact would model a real strike.</div>
+</div></section>
+
+<section id="arms" class="band"><div class="wrap">
+<h2>Arm choice: run the IK forward and score the result</h2>
+<p>Before playback, <code>assign_arms_sequencing</code> decides which arm plays each note. It does not guess from geometry. For each candidate it runs the same <code>move_tips</code> loop over the whole approach window, from the joint state the previous note left behind, then checks the outcome:</p>
+<ul>
+<li><b>Feasible</b> only if the final tip error is ≤ 15 mm from hover and no joint ever exceeds its URDF speed limit.</li>
+<li><b>Single note:</b> try left and right, and keep the cheaper feasible one. If neither is feasible, the note is skipped (and flashes red with <code>flash:=true</code>).</li>
+<li><b>Two simultaneous notes:</b> simulate both arms together, in both assignments. If neither pairing is feasible, fall back to the single best drum–arm option and skip the partner.</li>
+</ul>
+<table class="stack"><thead><tr><th>Cost term</th><th>Measures</th><th>Normalized by</th><th>Weight</th></tr></thead><tbody>
+<tr><td>distance</td><td>straight-line tip travel to hover</td><td class="n">0.5 m</td><td class="n">1</td></tr>
+<tr><td>effort</td><td>total joint travel Σ‖Δq‖</td><td class="n">1.5 rad</td><td class="n">1</td></tr>
+<tr><td>condition</td><td>worst cond(J) during the move: closeness to a singularity</td><td class="n">10</td><td class="n">0.5</td></tr>
+<tr><td>crossover</td><td>how far the right tip goes left of the left tip</td><td class="n">0.1 m</td><td class="n">1</td></tr>
+<tr><td>normal</td><td>mean squared joint distance from the seated pose</td><td class="n">(0.5 rad)²</td><td class="n">1</td></tr>
+</tbody></table>
+<p>The condition number σ<sub>max</sub>/σ<sub>min</sub> of the tip Jacobian is the same quantity the damping figure is about. A large value means some tip direction needs a large joint motion, so the cost steers notes toward the arm that reaches them in a well-conditioned pose.</p>
+</div></section>
+
+<section id="notes" class="band"><div class="wrap">
+<h2>Where each course topic lives in the code</h2>
+<table class="stack"><thead><tr><th>Course topic</th><th>Idea used</th><th>Code</th></tr></thead><tbody>
+<tr><td>3D frames</td><td>Transforms T = (R, p), composing frames, axis–angle rotation Rot(n, θ)</td><td><code>TransformHelpers.py</code>, <code>KinematicChain.fkin</code></td></tr>
+<tr><td>Kinematic chain (HW5)</td><td>Walk URDF steps base → tip, record p<sub>i</sub>, n<sub>i</sub>, build J<sub>v</sub>, J<sub>ω</sub> columns</td><td><code>KinematicChain.py</code></td></tr>
+<tr><td>2-DOF kinematics</td><td>Workspace, elbow branches, singularity when the arm is straight</td><td>condition-number cost in <code>choose_arm_sequencing.py</code></td></tr>
+<tr><td>Multiple kinematic chains</td><td>Shared waist joints, stacked Jacobian with zero columns</td><td><code>make_chain</code> with <code>joint_indices</code>, <code>move_tips</code></td></tr>
+<tr><td>Inverse kinematics</td><td>Velocity IK with feedback v<sub>d</sub> + λe, integrated each tick</td><td><code>tip_position_primarytask.py</code></td></tr>
+<tr><td>Generalized inverse</td><td>Minimum-norm and damped pseudoinverse, null-space projector, secondary tasks</td><td><code>solve_tip_positions</code>, <code>secondary_task/</code></td></tr>
+<tr><td>Trajectories</td><td>Cubic segments with boundary positions and velocities</td><td><code>TrajectoryUtils.goto</code>, <code>approach_trajectory_primarytask.py</code>, <code>scheduled_targets</code></td></tr>
+<tr><td>HW7</td><td>Repulsion as a secondary task (the code cites HW7 2(d))</td><td><code>self_repulsion_secondarytask.py</code></td></tr>
+</tbody></table>
+</div></section>
+
+<script>{
+const NS='http://www.w3.org/2000/svg';
+// Jacobian block matrix
+const jb=document.getElementById('jblock');
+const x0=170,y0=50,cw=30,ch=24;
+const grp=c=>c<3?'W':c<10?'L':'R';
+let s='';
+[['waist (shared)',0,3],['left arm',3,10],['right arm',10,17]].forEach(([t,a,b])=>{s+=`<text x="${x0+(a+b)/2*cw}" y="${y0-12}" text-anchor="middle" class="big">${t}</text>`});
+for(let r=0;r<6;r++){const tip=r<3?'L':'R';for(let c=0;c<17;c++){const g=grp(c),on=g==='W'||g===tip,x=x0+c*cw,y=y0+r*ch;
+s+=on?`<rect x="${x+1}" y="${y+1}" width="${cw-2}" height="${ch-2}" rx="3" class="${g}f" opacity="${g==='W'?0.85:0.75}"/>`:`<rect x="${x+1}" y="${y+1}" width="${cw-2}" height="${ch-2}" rx="3" class="shade"/><text x="${x+cw/2}" y="${y+16}" text-anchor="middle" opacity=".55">0</text>`}}
+s+=`<text x="${x0-12}" y="${y0+1.5*ch+5}" text-anchor="end" class="big Lt">left tip ṗ_L</text><text x="${x0-12}" y="${y0+4.5*ch+5}" text-anchor="end" class="big Rt">right tip ṗ_R</text>`;
+s+=`<text x="${x0-12}" y="${y0+1.5*ch+22}" text-anchor="end">3 rows</text><text x="${x0-12}" y="${y0+4.5*ch+22}" text-anchor="end">3 rows</text>`;
+s+=`<line x1="${x0}" y1="${y0+3*ch}" x2="${x0+17*cw}" y2="${y0+3*ch}" class="ln"/>`;
+[3,10].forEach(c=>{s+=`<line x1="${x0+c*cw}" y1="${y0-4}" x2="${x0+c*cw}" y2="${y0+6*ch+4}" class="ln"/>`});
+s+=`<text x="${x0+8.5*cw}" y="${y0+6*ch+30}" text-anchor="middle">17 joint columns → q̇ ∈ ℝ¹⁷</text>`;
+jb.innerHTML=s;
+// damping curve
+const d=document.getElementById('damp');
+const X=v=>50+v/0.4*310,Y=g=>200-Math.min(g,25)/25*180,gam=0.05;
+let p1='',p2='';
+for(let i=0;i<=200;i++){const sg=0.001+i*0.002;
+if(sg>=0.04)p1+=(p1?'L':'M')+X(sg).toFixed(1)+','+Y(1/sg).toFixed(1);
+p2+=(p2?'L':'M')+X(sg).toFixed(1)+','+Y(sg/(sg*sg+gam*gam)).toFixed(1)}
+d.innerHTML=`<line x1="50" y1="200" x2="365" y2="200" class="ln"/><line x1="50" y1="200" x2="50" y2="15" class="ln"/>
+<path d="${p1}" class="ln dash" stroke-width="2"/><path d="${p2}" class="ln Ls" stroke-width="3"/>
+<line x1="${X(gam)}" y1="${Y(10)}" x2="${X(gam)}" y2="200" class="thin dash"/>
+<text x="${X(gam)}" y="216" text-anchor="middle">γ</text><text x="365" y="216" text-anchor="end">σ = 0.4</text>
+<text x="208" y="238" text-anchor="middle">singular value σ of J</text>
+<text x="44" y="${Y(10)+4}" text-anchor="end">10</text><text x="44" y="204" text-anchor="end">0</text>
+<text x="95" y="28">1/σ: plain pseudoinverse</text>
+<text x="${X(0.18)}" y="120" class="Lt">σ/(σ² + γ²): damped</text>
+<text x="20" y="110" transform="rotate(-90 20 110)" text-anchor="middle">joint gain</text>`;
+}</script>
+</body>
+</html>

@@ -51,3 +51,26 @@ def schedule_live_hit(kinematics, drum, previous, now, last_recovery_end, downst
     if beat_time - now > MAX_QUEUE_S:
         return None
     return beat_time, arm, window_start
+
+
+def schedule_live_pattern(kinematics, pattern, previous, now, last_recovery_end,
+                          downstroke_s, recovery_s, planned_tips=None):
+    """Schedule a short fixed rhythm, e.g. ba dum tss, as live hits.
+
+    pattern is ((drum, offset_s), ...) with offsets from the first hit. The first
+    hit is placed like a normal live hit; the rest keep their exact offsets.
+    Returns [(beat_time, drum, arm, window_start), ...], or None if the queue is too long.
+    """
+    first_drum, first_offset = pattern[0]
+    first = schedule_live_hit(kinematics, first_drum, previous, now, last_recovery_end,
+                              downstroke_s, planned_tips)
+    if first is None:
+        return None
+    start = first[0] - first_offset
+    hits = [(first[0], first_drum, first[1], first[2])]
+    tips = dict(planned_tips or {}, **{first[1]: DRUM_TARGETS[first_drum].hover})
+    for drum, offset_s in pattern[1:]:
+        arm, _ = choose_live_arm(kinematics, drum, previous, tips)
+        hits.append((start + offset_s, drum, arm, hits[-1][0] + recovery_s))
+        tips[arm] = DRUM_TARGETS[drum].hover
+    return hits

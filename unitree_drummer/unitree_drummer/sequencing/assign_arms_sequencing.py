@@ -29,8 +29,11 @@ def fallback_rank(result):
     return 1, soft_cost
 
 
-def assign_arms_sequencing(kinematics, beats, start_command, downstroke_s, recovery_s, dt=0.01):
+def assign_arms_sequencing(kinematics, beats, start_command, downstroke_s, recovery_s, dt=0.01,
+                           profile='cubic'):
     """Choose arms for each timestamp using simulated timed approaches.
+
+    profile is the approach spline ('cubic' or 'quintic'), the same one the node plays.
 
     Returns (assigned, log):
       assigned: ((time, drum, arm), ...) for notes the planner will attempt
@@ -50,13 +53,14 @@ def assign_arms_sequencing(kinematics, beats, start_command, downstroke_s, recov
         if len(drums) == 1:
             arm, results = choose_arm_sequencing(
                 kinematics, DRUM_TARGETS[drums[0]].hover, command, dt=dt, window=window,
+                profile=profile,
             )
             arms = (arm,)
             results_by_drum = (results,)
         else:
             first, second = (DRUM_TARGETS[drum].hover for drum in drums)
             paired_results = {
-                arm: approach_cost(kinematics, {arm: first, other: second}, command, dt, window)
+                arm: approach_cost(kinematics, {arm: first, other: second}, command, dt, window, profile)
                 for arm, other in (('left', 'right'), ('right', 'left'))
             }
             best_pair = min(paired_results, key=lambda arm: paired_results[arm][0])
@@ -75,7 +79,7 @@ def assign_arms_sequencing(kinematics, beats, start_command, downstroke_s, recov
                     {
                         arm: approach_cost(
                             kinematics, {arm: DRUM_TARGETS[drum].hover},
-                            command, dt, window,
+                            command, dt, window, profile,
                         )
                         for arm in ('left', 'right')
                     }

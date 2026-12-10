@@ -23,6 +23,8 @@ KEYS = {
     'r': ('ride_head', 'Ride'),
 }
 SPACE_DRUM = 'snare_head'   # the space bar is a second snare key
+JOKE_KEY = 'b'              # "ba dum tss": snare, snare, crash
+JOKE_COMMAND = 'ba_dum_tss'  # the drummer plays it as eighth, eighth, quarter at 60 BPM
 HISTORY = 10                # lines of history shown
 
 
@@ -52,6 +54,7 @@ def draw(screen, node):
         '',
         *(f'   {key}   {label}' for key, (_, label) in KEYS.items()),
         '   space   Snare',
+        f'   {JOKE_KEY}   Ba dum tss (snare, snare, crash)',
         '',
         f'Robot listening: {"yes" if node.pubkey.get_subscription_count() else "NO - start the drummer with keyboard:=true"}',
         '',
@@ -74,6 +77,8 @@ def run(screen, node):
             return
         if key == ord(' '):
             node.hit(SPACE_DRUM)
+        elif 0 <= key < 256 and chr(key).lower() == JOKE_KEY:
+            node.hit(JOKE_COMMAND)
         elif 0 <= key < 256 and chr(key).lower() in KEYS:
             node.hit(KEYS[chr(key).lower()][0])
         rclpy.spin_once(node, timeout_sec=0.0)
