@@ -45,11 +45,16 @@ class DrummerKinematics:
         self.max_tip_speed = 10.0
 
         # Chains used by the self-repulsion secondary task
+        # self.arm_chains = {
+        #     side: [self.make_chain(f'{side}_{part}') for part in
+        #            ('elbow_link', 'wrist_yaw_link', 'drumstick', 'drumstick_tip')]
+        #     for side in ('left', 'right')
+        # }
         self.arm_chains = {
             side: [self.make_chain(f'{side}_{part}') for part in
-                   ('elbow_link', 'wrist_yaw_link', 'drumstick', 'drumstick_tip')]
+                    ('shoulder_yaw_link', 'elbow_link', 'wrist_yaw_link', 'drumstick', 'drumstick_tip')]
             for side in ('left', 'right')
-        }
+            }
         self.torso_chain = self.make_chain('torso_link')
 
         # Startup pose is the default normal posture until the node supplies its seated start.

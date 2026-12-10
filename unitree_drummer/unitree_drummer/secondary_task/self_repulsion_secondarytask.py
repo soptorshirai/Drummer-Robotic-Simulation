@@ -5,7 +5,7 @@ from ..utils_ros.TransformHelpers import crossmat
 
 ARM_ARM_DISTANCE = 0.16    # meters
 ARM_TORSO_DISTANCE = 0.21  # meters
-
+TORSO_MARGIN = 0.03       # meters of clearance where the push starts
 
 def arm_points(arm_chains, q):
     """Points along one arm and stick, with their position Jacobians."""
@@ -31,18 +31,61 @@ def torso_points(torso_chain, q):
     return points
 
 
+# def self_repulsion_secondarytask(arm_chains, torso_chain, q):
+#     """HW7 2(d), but with the arms and torso instead of a wall."""
+#     left = arm_points(arm_chains['left'], q)
+#     right = arm_points(arm_chains['right'], q)
+#     pairs = [(a, b, ARM_ARM_DISTANCE) for a in left for b in right]
+#     pairs += [(a, b, ARM_TORSO_DISTANCE) for a in left + right for b in torso_points(torso_chain, q)]
+
+#     tau = np.zeros(len(q))
+#     for (pa, Ja), (pb, Jb), D in pairs:
+#         diff = pa - pb
+#         dist = max(np.linalg.norm(diff), 1e-6)
+#         if dist < D:
+#             F = (D - dist) * diff / dist
+#             tau += (Ja - Jb).T @ F
+#     return tau
+
+def torso_clearance(torso_frame, pa):
+    """Signed distance from pa to the torso box, the outward normal,
+    and the Jacobian of the closest point on the torso."""
+    pt, R, Jv, Jw = torso_frame
+    local = R.T @ (pa - pt)                      # point in the torso frame
+    closest = np.clip(local, TORSO_LO, TORSO_HI)
+    diff = local - closest
+    dist = np.linalg.norm(diff)
+    if dist > 1e-9:
+        normal = diff / dist
+    else:                                        # inside: exit through the nearest face
+        gaps = np.concatenate([local - TORSO_LO, TORSO_HI - local])
+        i = int(np.argmin(gaps))
+        normal = np.zeros(3)
+        normal[i % 3] = -1.0 if i < 3 else 1.0
+        dist = -gaps[i]
+    offset = R @ closest
+    Jc = Jv - crossmat(offset) @ Jw              # same trick as the old torso_points
+    return dist, R @ normal, Jc
+
+
 def self_repulsion_secondarytask(arm_chains, torso_chain, q):
-    """HW7 2(d), but with the arms and torso instead of a wall."""
     left = arm_points(arm_chains['left'], q)
     right = arm_points(arm_chains['right'], q)
-    pairs = [(a, b, ARM_ARM_DISTANCE) for a in left for b in right]
-    pairs += [(a, b, ARM_TORSO_DISTANCE) for a in left + right for b in torso_points(torso_chain, q)]
 
     tau = np.zeros(len(q))
-    for (pa, Ja), (pb, Jb), D in pairs:
-        diff = pa - pb
-        dist = max(np.linalg.norm(diff), 1e-6)
-        if dist < D:
-            F = (D - dist) * diff / dist
-            tau += (Ja - Jb).T @ F
+    # Arm vs arm: unchanged
+    for (pa, Ja) in left:
+        for (pb, Jb) in right:
+            diff = pa - pb
+            dist = max(np.linalg.norm(diff), 1e-6)
+            if dist < ARM_ARM_DISTANCE:
+                tau += (Ja - Jb).T @ ((ARM_ARM_DISTANCE - dist) * diff / dist)
+
+    # Arm vs torso surface
+    torso_frame = torso_chain.fkin(q)
+    for pa, Ja in left + right:
+        dist, n, Jc = torso_clearance(torso_frame, pa)
+        clearance = dist - ARM_RADIUS
+        if clearance < TORSO_MARGIN:
+            tau += (Ja - Jc).T @ ((TORSO_MARGIN - clearance) * n)
     return tau
