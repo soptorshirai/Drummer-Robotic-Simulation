@@ -1,16 +1,19 @@
 """Choose which arm plays a target by simulating each arm's timed approach and scoring it."""
 import numpy as np
 
+from ..secondary_task.comfortable_pose_secondarytask import normal_pose_cost
+
 from ..primary_task.approach_trajectory_primarytask import (
     approach_duration, approach_trajectory_primarytask,
 )
 
 # Arm choice cost: weights, and typical sizes that remove the units
-W_DIST, W_EFFORT, W_COND, W_CROSS = 1.0, 1.0, 0.5, 1.0
+W_DIST, W_EFFORT, W_COND, W_CROSS, W_NORMAL = 1.0, 1.0, 0.5, 1.0, 1.0
 DIST_SCALE = 0.5
 EFFORT_SCALE = 1.5
 COND_SCALE = 10.0
 CROSS_SCALE = 0.1         # meters of crossover that count as one unit of cost
+NORMAL_SCALE = 0.5       # RMS joint deviation (rad) that counts as one unit
 REACH_TOLERANCE = 0.015   # meters from hover when the approach ends
 
 
@@ -39,7 +42,7 @@ def approach_cost(kinematics, targets, previous, dt, window):
     distances = [np.linalg.norm(goals[arm] - starts[arm]) for arm in goals]
     distance = sum(distances)
     error = max(distances)
-    effort, worst_cond, worst_cross, worst_speed = 0.0, 0.0, crossover(kinematics, q), 0.0
+    effort, posture, worst_cond, worst_cross, worst_speed = 0.0, 0.0, 0.0, crossover(kinematics, q), 0.0
 
     steps = int(round(approach_duration(window) / dt))
     for k in range(steps):
@@ -50,6 +53,7 @@ def approach_cost(kinematics, targets, previous, dt, window):
         command = kinematics.move_tips(references, command, dt)
         q_new = np.array([command[name] for name in kinematics.active_joints])
         effort += np.linalg.norm(q_new - q)              # total joint travel
+        posture += 2.0 * normal_pose_cost(q_new, kinematics.q_normal) / len(q_new)
         worst_speed = max(worst_speed, np.max(np.abs(q_new - q) / dt / kinematics.qdot_max))
         q = q_new
         errors = []
@@ -65,6 +69,7 @@ def approach_cost(kinematics, targets, previous, dt, window):
         'effort': W_EFFORT * effort / EFFORT_SCALE,
         'condition': W_COND * worst_cond / COND_SCALE,
         'crossover': W_CROSS * worst_cross / CROSS_SCALE,
+        'normal': W_NORMAL * (posture / max(steps, 1)) / (NORMAL_SCALE ** 2),
     }
     feasible = bool(error <= REACH_TOLERANCE and worst_speed <= 1.0)
     cost = sum(terms.values()) if feasible else np.inf

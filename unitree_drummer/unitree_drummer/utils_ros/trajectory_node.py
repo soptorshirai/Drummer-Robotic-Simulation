@@ -76,13 +76,15 @@ class TrajectoryNode(Node):
             self.q0[self.jointnames.index(f'{side}_knee_joint')] = 1.57
         self.qc = self.q0.copy()
         self.dt = 0.01
+        start = {self.jointnames[i]: float(self.q0[i]) for i in self.active_indices}
+        # Use this initial seated command as the normal-pose reference.
+        self.kinematics.set_normal_pose(start)
 
         # Publish the seated pose while the planner works from a separate command.
         self.pubjoint = self.create_publisher(JointState, 'joint_states', 10)
         self.start_time = None
         self.approach_starts = {}  # (beat time, arm) -> starting tip position
         self.beat_line = ()
-        start = {self.jointnames[i]: float(self.q0[i]) for i in self.active_indices}
         self.get_logger().info(f'Planning arms for {len(BEAT_LINE)} beats...')
         self.plan = planner.submit(
             assign_arms_sequencing, self.kinematics, BEAT_LINE, start,

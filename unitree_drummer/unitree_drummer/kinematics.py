@@ -11,7 +11,7 @@ import numpy as np
 from .KinematicChain import KinematicChain
 from .primary_task.tip_position_primarytask import solve_tip_positions, tip_position_reference
 from .secondary_task.comfortable_pose_secondarytask import (
-    comfortable_pose, comfortable_pose_secondarytask,
+    normal_pose_reference, normal_pose_secondarytask,
 )
 from .secondary_task.self_repulsion_secondarytask import self_repulsion_secondarytask
 from .sequencing.choose_arm_sequencing import choose_arm_sequencing
@@ -52,8 +52,8 @@ class DrummerKinematics:
         }
         self.torso_chain = self.make_chain('torso_link')
 
-        # Comfortable, untwisted pose for the posture secondary task
-        self.q_goal = comfortable_pose(self.active_joints, self.joint_indices)
+        # Startup pose is the default normal posture until the node supplies its seated start.
+        self.q_normal = normal_pose_reference(self.active_joints)
 
         # Joint limits from the URDF
         limits = {j.get('name'): j.find('limit')
@@ -61,6 +61,12 @@ class DrummerKinematics:
         self.q_min = np.array([float(limits[n].get('lower')) for n in self.active_joints])
         self.q_max = np.array([float(limits[n].get('upper')) for n in self.active_joints])
         self.qdot_max = np.array([float(limits[n].get('velocity')) for n in self.active_joints])
+
+    def set_normal_pose(self, joint_positions):
+        """Set the preferred pose from a name-to-angle startup state."""
+        self.q_normal = normal_pose_reference(self.active_joints, joint_positions)
+        if self.q_normal.shape != (len(self.active_joints),):
+            raise ValueError("normal pose must contain one angle per active joint")
 
     def make_chain(self, frame):
         return KinematicChain(
@@ -96,9 +102,9 @@ class DrummerKinematics:
             np.vstack(jacobians), np.concatenate(velocities), self.gamma,
         )
 
-        # Secondary task: repulsion + comfortable pose, projected into the null space
+        # Secondary task: avoid self-collision and stay near the startup pose in the null space
         tau = self_repulsion_secondarytask(self.arm_chains, self.torso_chain, q)
-        qdot2 = self.c * tau + comfortable_pose_secondarytask(q, self.q_goal, self.lam2)
+        qdot2 = self.c * tau + normal_pose_secondarytask(q, self.q_normal, self.lam2)
         N = np.eye(len(q)) - Jinv @ J
         qdot = qdot1 + N @ qdot2
 
