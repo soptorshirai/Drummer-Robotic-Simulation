@@ -24,7 +24,7 @@ from ..sequencing.songs_sequencing import (
     back_in_black_beat_line, back_in_black_full_beat_line,
 )
 from ..sequencing.live_hits_sequencing import schedule_live_hit, schedule_live_pattern
-from ..primary_task.approach_trajectory_primarytask import approach_trajectory_primarytask
+from ..primary_task.approach_trajectory_primarytask import approach_trajectory_primarytask, SPLINES
 from ..primary_task.approach_trajectory_primarytask import approach_duration
 
 
@@ -159,6 +159,11 @@ class TrajectoryNode(Node):
         # Red flash in RViz (/drum_fail) when a note is skipped, dropped or missed
         # Off by default. Turn on with flash:=true, or while running: ros2 param set /drummer flash true
         self.declare_parameter('flash', False)
+
+        # Spline profile for every stroke (approach, downstroke, recovery): spline:=cubic|quintic
+        self.spline = self.declare_parameter('spline', 'cubic').value
+        if self.spline not in SPLINES:
+            raise ValueError(f'spline must be one of {sorted(SPLINES)}, not {self.spline!r}')
         self.pubfail = self.create_publisher(MarkerArray, 'drum_fail', 10)
         self.flash_markers = robot_flash_markers(description)
         self.skipped = ()  # (beat time, drum) the planner could not reach
@@ -170,7 +175,7 @@ class TrajectoryNode(Node):
         self.get_logger().info(f'Planning arms for {len(beats)} beats...')
         self.plan = planner.submit(
             assign_arms_sequencing, self.kinematics, beats, start,
-            DOWNSTROKE_S, RECOVERY_S, self.dt,
+            DOWNSTROKE_S, RECOVERY_S, self.dt, self.spline,
         )
         self.timer = self.create_timer(self.dt, self.update)
 
@@ -231,16 +236,17 @@ class TrajectoryNode(Node):
                         self.approach_starts[key] = self.kinematics.tip_position(previous, arm)
                     reference = approach_trajectory_primarytask(
                         elapsed - window_start, downstroke_start - window_start,
-                        self.approach_starts[key], hover,
+                        self.approach_starts[key], hover, self.spline,
                     )
                     # NEW: full strength for the first 80% of the approach, fade to 0 at hover
                     T = approach_duration(downstroke_start - window_start)
                     progress = (elapsed - window_start) / T if T > 0 else 1.0
                     weight = float(np.clip((1.0 - progress) / 0.2, 0.0, 1.0))
                 elif elapsed < beat_time:
-                    reference = goto(elapsed - downstroke_start, DOWNSTROKE_S, hover, contact)
+                    reference = SPLINES[self.spline](
+                        elapsed - downstroke_start, DOWNSTROKE_S, hover, contact)
                 elif elapsed < recovery_end:
-                    reference = goto(elapsed - beat_time, RECOVERY_S, contact, hover)
+                    reference = SPLINES[self.spline](elapsed - beat_time, RECOVERY_S, contact, hover)
                 else:
                     reference = (hover, np.zeros(3))
                 targets[arm] = reference

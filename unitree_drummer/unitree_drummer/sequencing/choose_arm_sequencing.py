@@ -24,10 +24,11 @@ def crossover(kinematics, q):
     return max(0.0, y_right - y_left)
 
 
-def approach_cost(kinematics, targets, previous, dt, window):
+def approach_cost(kinematics, targets, previous, dt, window, profile='cubic'):
     """Score one or two simultaneous approaches using a single robot state.
 
-    Targets maps each active arm to its hover position. The cost is infinite
+    Targets maps each active arm to its hover position. profile is the approach
+    spline ('cubic' or 'quintic'), matching the node's. The cost is infinite
     if any tip ends outside the reach tolerance or any joint exceeds its speed limit.
 
     Returns (cost, terms, info, command):
@@ -47,7 +48,7 @@ def approach_cost(kinematics, targets, previous, dt, window):
     steps = int(round(approach_duration(window) / dt))
     for k in range(steps):
         references = {
-            arm: approach_trajectory_primarytask((k + 1) * dt, window, starts[arm], goal)
+            arm: approach_trajectory_primarytask((k + 1) * dt, window, starts[arm], goal, profile)
             for arm, goal in goals.items()
         }
         command = kinematics.move_tips(references, command, dt)
@@ -76,10 +77,11 @@ def approach_cost(kinematics, targets, previous, dt, window):
     return cost, terms, {'error': error, 'speed': worst_speed}, command
 
 
-def choose_arm_sequencing(kinematics, target_position, previous, dt=0.01, window=1.0):
+def choose_arm_sequencing(kinematics, target_position, previous, dt=0.01, window=1.0,
+                          profile='cubic'):
     """Return the cheapest arm that can reach the target within `window` seconds, or None."""
     results = {
-        arm: approach_cost(kinematics, {arm: target_position}, previous, dt, window)
+        arm: approach_cost(kinematics, {arm: target_position}, previous, dt, window, profile)
         for arm in ('left', 'right')
     }
     best = min(results, key=lambda arm: results[arm][0])

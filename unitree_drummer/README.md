@@ -19,6 +19,12 @@ From another directory, pass absolute paths with `kit_urdf:=/path/to/drum_kit/dr
 
 To play the drums live from your keyboard, launch with `keyboard:=true` and run `ros2 run unitree_drummer drum_keys` in a second terminal. See [KEYBOARD_UI.md](KEYBOARD_UI.md). Every hit also plays a drum sound (turn it off with `sound:=false`), and with `flash:=true` the robot flashes red in RViz when it can't reach a note.
 
+**Stroke spline:** every stroke (approach, downstroke and recovery) is a cubic by default. Launch with `spline:=quintic` for a quintic, which also starts and stops with zero acceleration, so the joins between strokes are smoother. Its peak speed is about 25% higher for the same time, so on tight moves it reaches the joint speed limits sooner. The arm planner uses the same spline, so notes it can't fit are skipped as usual.
+
+```bash
+ros2 launch unitree_drummer drummer.launch.py spline:=quintic
+```
+
 Songs are in [songs_sequencing.py](unitree_drummer/sequencing/songs_sequencing.py): *Runaway Baby* (164 BPM, the default `BEAT_LINE`), *Sweater Weather* (124 BPM, `SWEATER_WEATHER`), *Simple Man* (60 BPM, `SIMPLE_MAN`), *Nothing Else Matters* (6/8, `NOTHING_ELSE_MATTERS`), *Back in Black* (94 BPM, `BACK_IN_BLACK`; every eighth at 85 BPM, `BACK_IN_BLACK_FULL`), the *Whiplash* solo (330 BPM, simplified, `WHIPLASH`) and the "ba dum tss" sting (`BA_DUM_TSS`). To play one, set `BEAT_LINE` to it in [trajectory_node.py](unitree_drummer/utils_ros/trajectory_node.py). At its tempo, 17 of the solo's 60 notes are out of reach; those are skipped (and flash red with `flash:=true`).
 
 The default kit uses an STL converted from the downloaded OBJ in [drum_kit](../drum_kit) so RViz can display the detailed geometry. The URDF supplies a single display color. The original OBJ, MTL, and textures are kept together for use in other viewers. The drumhead frames are initial estimates from the mesh and can be adjusted in [drum_kit.urdf](../drum_kit/drum_kit.urdf) after checking them in RViz.
