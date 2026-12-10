@@ -16,6 +16,7 @@ from ..kinematics import DrummerKinematics
 from ..sequencing.drum_targets_sequencing import DRUM_TARGETS
 from ..sequencing.assign_arms_sequencing import assign_arms_sequencing
 from ..primary_task.approach_trajectory_primarytask import approach_trajectory_primarytask
+from ..primary_task.approach_trajectory_primarytask import approach_duration
 
 
 DOWNSTROKE_S = 0.15
@@ -89,18 +90,55 @@ class TrajectoryNode(Node):
         )
         self.timer = self.create_timer(self.dt, self.update)
 
+    # def scheduled_targets(self, elapsed, previous):
+    #     """Return the tip references for the current beat group."""
+    #     window_start = 0.0
+    #     targets = {}
+    #     for beat_time, group in groupby(self.beat_line, key=lambda beat: beat[0]):
+    #         downstroke_start = beat_time - DOWNSTROKE_S
+    #         recovery_end = beat_time + RECOVERY_S
+    #         targets = {}
+    #         for _, drum, arm in group:
+    #             drum_target = DRUM_TARGETS[drum]
+    #             hover = np.asarray(drum_target.hover, dtype=float)
+    #             contact = np.asarray(drum_target.contact, dtype=float)
+    #             if elapsed < downstroke_start:
+    #                 key = (beat_time, arm)
+    #                 if key not in self.approach_starts:
+    #                     self.approach_starts[key] = self.kinematics.tip_position(previous, arm)
+    #                 reference = approach_trajectory_primarytask(
+    #                     elapsed - window_start, downstroke_start - window_start,
+    #                     self.approach_starts[key], hover,
+    #                 )
+    #             elif elapsed < beat_time:
+    #                 reference = goto(elapsed - downstroke_start, DOWNSTROKE_S, hover, contact)
+    #             elif elapsed < recovery_end:
+    #                 reference = goto(elapsed - beat_time, RECOVERY_S, contact, hover)
+    #             else:
+    #                 reference = (hover, np.zeros(3))
+    #             targets[arm] = reference
+    #         if elapsed < recovery_end:
+    #             break
+    #         window_start = recovery_end
+    #     return targets
+
+
     def scheduled_targets(self, elapsed, previous):
-        """Return the tip references for the current beat group."""
+        """Return the tip references for the current beat group,
+        and the drum-avoidance weight + target drum for each arm."""
         window_start = 0.0
         targets = {}
+        avoid = {}                                                     # NEW
         for beat_time, group in groupby(self.beat_line, key=lambda beat: beat[0]):
             downstroke_start = beat_time - DOWNSTROKE_S
             recovery_end = beat_time + RECOVERY_S
             targets = {}
+            avoid = {}                                                 # NEW
             for _, drum, arm in group:
                 drum_target = DRUM_TARGETS[drum]
                 hover = np.asarray(drum_target.hover, dtype=float)
                 contact = np.asarray(drum_target.contact, dtype=float)
+                weight = 0.0                                           # NEW: off unless approaching
                 if elapsed < downstroke_start:
                     key = (beat_time, arm)
                     if key not in self.approach_starts:
@@ -109,6 +147,10 @@ class TrajectoryNode(Node):
                         elapsed - window_start, downstroke_start - window_start,
                         self.approach_starts[key], hover,
                     )
+                    # NEW: full strength for the first 80% of the approach, fade to 0 at hover
+                    T = approach_duration(downstroke_start - window_start)
+                    progress = (elapsed - window_start) / T if T > 0 else 1.0
+                    weight = float(np.clip((1.0 - progress) / 0.2, 0.0, 1.0))
                 elif elapsed < beat_time:
                     reference = goto(elapsed - downstroke_start, DOWNSTROKE_S, hover, contact)
                 elif elapsed < recovery_end:
@@ -116,10 +158,11 @@ class TrajectoryNode(Node):
                 else:
                     reference = (hover, np.zeros(3))
                 targets[arm] = reference
+                avoid[arm] = (weight, drum)                            # NEW
             if elapsed < recovery_end:
                 break
             window_start = recovery_end
-        return targets
+        return targets, avoid                                          # NEW: two values
 
     def update(self):
         if self.plan is not None and self.plan.done():
@@ -139,8 +182,8 @@ class TrajectoryNode(Node):
                 self.jointnames[i]: float(self.qc[i]) for i in self.active_indices
             }
             elapsed = (now - self.start_time).nanoseconds / 1e9
-            targets = self.scheduled_targets(elapsed, previous)
-            command = self.kinematics.move_tips(targets, previous, self.dt)
+            targets, avoid = self.scheduled_targets(elapsed, previous)
+            command = self.kinematics.move_tips(targets, previous, self.dt, avoid=avoid)
             for i in self.active_indices:
                 self.qc[i] = command[self.jointnames[i]]
 
