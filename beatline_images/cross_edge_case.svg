@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="627" viewBox="0 0 1200 627">
+<rect width="100%" height="100%" fill="white"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#111} .grid{stroke:#bbb;stroke-width:1;stroke-dasharray:4 5} .lane{stroke:#ddd;stroke-width:1} .axis{stroke:#111;stroke-width:2}</style>
+<text x="220" y="42" font-size="25" font-weight="bold">CROSS EDGE CASE</text>
+<text x="220" y="72" font-size="16">Same-side simultaneous pairs for crossover behavior</text>
+<line class="lane" x1="220" y1="186.0" x2="1120" y2="186.0"/>
+<text x="206" y="164.0" text-anchor="end" font-size="16">Hi-hat</text>
+<line class="lane" x1="220" y1="242.0" x2="1120" y2="242.0"/>
+<text x="206" y="220.0" text-anchor="end" font-size="16">Crash cymbal</text>
+<line class="lane" x1="220" y1="298.0" x2="1120" y2="298.0"/>
+<text x="206" y="276.0" text-anchor="end" font-size="16">Ride cymbal</text>
+<line class="lane" x1="220" y1="354.0" x2="1120" y2="354.0"/>
+<text x="206" y="332.0" text-anchor="end" font-size="16">Left rack tom</text>
+<line class="lane" x1="220" y1="410.0" x2="1120" y2="410.0"/>
+<text x="206" y="388.0" text-anchor="end" font-size="16">Right rack tom</text>
+<line class="lane" x1="220" y1="466.0" x2="1120" y2="466.0"/>
+<text x="206" y="444.0" text-anchor="end" font-size="16">Snare</text>
+<line class="lane" x1="220" y1="522.0" x2="1120" y2="522.0"/>
+<text x="206" y="500.0" text-anchor="end" font-size="16">Floor tom</text>
+<line class="grid" x1="220.0" y1="130" x2="220.0" y2="522"/>
+<text x="220.0" y="550" text-anchor="middle" font-size="14">0 s</text>
+<line class="grid" x1="633.7931034482759" y1="130" x2="633.7931034482759" y2="522"/>
+<text x="633.7931034482759" y="550" text-anchor="middle" font-size="14">2 s</text>
+<line class="grid" x1="737.2413793103449" y1="130" x2="737.2413793103449" y2="522"/>
+<text x="737.2413793103449" y="550" text-anchor="middle" font-size="14">2.5 s</text>
+<line class="grid" x1="840.6896551724138" y1="130" x2="840.6896551724138" y2="522"/>
+<text x="840.6896551724138" y="550" text-anchor="middle" font-size="14">3 s</text>
+<line class="grid" x1="1047.5862068965519" y1="130" x2="1047.5862068965519" y2="522"/>
+<text x="1047.5862068965519" y="550" text-anchor="middle" font-size="14">4 s</text>
+<line class="axis" x1="220" y1="522" x2="1120" y2="522"/>
+<circle cx="633.7931034482759" cy="494.0" r="9" fill="#111"/>
+<circle cx="633.7931034482759" cy="326.0" r="9" fill="#111"/>
+<circle cx="737.2413793103449" cy="494.0" r="9" fill="#111"/>
+<circle cx="737.2413793103449" cy="326.0" r="9" fill="#111"/>
+<circle cx="840.6896551724138" cy="494.0" r="9" fill="#111"/>
+<circle cx="840.6896551724138" cy="326.0" r="9" fill="#111"/>
+<circle cx="1047.5862068965519" cy="326.0" r="9" fill="#111"/>
+<circle cx="1047.5862068965519" cy="438.0" r="9" fill="#111"/>
+<text x="670.0" y="584" text-anchor="middle" font-size="16">Time from song start</text>
+<text x="220" y="615" font-size="13" fill="#444">Each black dot is a hit; dots at the same time indicate simultaneous hits.</text>
+</svg>
