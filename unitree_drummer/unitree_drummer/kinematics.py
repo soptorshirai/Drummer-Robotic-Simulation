@@ -13,9 +13,9 @@ from .primary_task.tip_position_primarytask import solve_tip_positions, tip_posi
 from .secondary_task.comfortable_pose_secondarytask import (
     normal_pose_reference, normal_pose_secondarytask,
 )
-from .secondary_task.drum_repulsion_secondarytask import (
-    drum_repulsion_secondarytask, tip_drum_push,
-)
+# from .secondary_task.drum_repulsion_secondarytask import (
+#     drum_repulsion_secondarytask, tip_drum_push,
+# )
 from .secondary_task.self_repulsion_secondarytask import self_repulsion_secondarytask
 from .sequencing.choose_arm_sequencing import choose_arm_sequencing
 
@@ -44,8 +44,8 @@ class DrummerKinematics:
         self.lam = 20.0
         self.lam2 = 1.0
         self.c = 20.0
-        self.c_drum = 20.0   # null-space gain for pushing the stick body off drums
-        self.k_drum = 40.0   # tip push gain (1/s); must beat self.lam to bend the path
+        # self.c_drum = 20.0   # null-space gain for pushing the stick body off drums
+        # self.k_drum = 40.0   # tip push gain (1/s); must beat self.lam to bend the path
         self.gamma = 0.05
         self.max_tip_speed = 10.0
 
@@ -133,7 +133,8 @@ class DrummerKinematics:
         nonzero during the approach to hover. While it is nonzero, the stick
         avoids every drum except target_drum.
         """
-        avoid = avoid or {}                                              # NEW
+        # NOTE: drum repulsion is commented out; `avoid` is accepted but ignored.
+        # avoid = avoid or {}                                              # NEW
         q = np.array([previous[name] for name in self.active_joints])
         chains = {'left': self.left_chain, 'right': self.right_chain}
         jacobians, velocities = [], []
@@ -142,11 +143,11 @@ class DrummerKinematics:
                 raise ValueError("arm must be 'left' or 'right'")
 
             # NEW: during the approach, bend the tip reference away from other drums
-            weight, drum = avoid.get(arm, (0.0, None))
-            if weight > 0:
-                p_tip = chains[arm].fkin(q)[0]
-                velocity = (np.zeros(3) if velocity is None else np.asarray(velocity, dtype=float)) \
-                           + self.k_drum * tip_drum_push(p_tip, weight, drum)
+            # weight, drum = avoid.get(arm, (0.0, None))
+            # if weight > 0:
+            #     p_tip = chains[arm].fkin(q)[0]
+            #     velocity = (np.zeros(3) if velocity is None else np.asarray(velocity, dtype=float)) \
+            #                + self.k_drum * tip_drum_push(p_tip, weight, drum)
 
             J, v = tip_position_reference(chains[arm], q, position, self.lam,
                                           self.max_tip_speed, velocity)
@@ -156,13 +157,13 @@ class DrummerKinematics:
             np.vstack(jacobians), np.concatenate(velocities), self.gamma,
         )
 
-        # Secondary task: repulsion + comfortable pose, projected into the null space
-        weights = {arm: w for arm, (w, _) in avoid.items()}              # NEW
-        skip = {arm: d for arm, (_, d) in avoid.items()}                 # NEW
+        # Secondary task: self repulsion + comfortable pose, projected into the null space
+        # weights = {arm: w for arm, (w, _) in avoid.items()}              # NEW
+        # skip = {arm: d for arm, (_, d) in avoid.items()}                 # NEW
         tau = self_repulsion_secondarytask(self.arm_chains, self.torso_chain, q)
-        tau_drum = drum_repulsion_secondarytask(self.arm_chains, q, weights, skip)  # NEW
+        # tau_drum = drum_repulsion_secondarytask(self.arm_chains, q, weights, skip)  # NEW
         qdot2 = (self.c * tau
-                 + self.c_drum * tau_drum                                # NEW
+                 # + self.c_drum * tau_drum                                # NEW
                  + normal_pose_secondarytask(q, self.q_normal, self.lam2))
         N = np.eye(len(q)) - Jinv @ J
         qdot = qdot1 + N @ qdot2
